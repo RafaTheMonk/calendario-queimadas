@@ -74,6 +74,30 @@ test('o fator da API é o mesmo da série publicada', async () => {
   assert.equal(json.fator_noaa20_para_snpp, JSON.parse(ler('site/data/calendario_bahia.json')).metodo.razao_snpp_noaa20);
 });
 
+test('URL fora do padrão do site dá 400', async () => {
+  for (const u of ['celulas=lixo', 'celulas=', 'celulas=L01C01,L01C01', 'celulas=L02C01,L01C01', 'celulas=L01C01&celulas=L01C02', 'x=1']) {
+    assert.equal((await pedir(recentes, '/api/recentes?' + u, csv())).status, 400, u);
+  }
+  for (const u of ['modo=recentes&modo=x', 'modo=dia&data=2024-09-26', 'modo=dia&sat=viirs&data=2024-09-26', 'modo=dia&data=2024-09-26&sat=viirs&sat=modis']) {
+    assert.equal((await pedir(pontos, '/api/pontos?' + u, csv())).status, 400, u);
+  }
+});
+
+test('mapa por dia usa o NOAA-20 quando o S-NPP falhou', async () => {
+  process.env.FIRMS_MAP_KEY = 'x'.repeat(32);
+  const fetchReal = globalThis.fetch;
+  globalThis.fetch = async (u) => new Response(u.includes('data_availability')
+    ? 'data_id,min_date,max_date\nVIIRS_SNPP_SP,2012-01-20,2026-11-02\nVIIRS_NOAA20_SP,2018-04-01,2026-12-01\n'
+    : CAB + '\n' + foco(-12, -42, '2024-09-26'));
+  try {
+    for (const [data, produto, falha] of [['2024-09-25', 'VIIRS_SNPP_SP', false], ['2024-09-26', 'VIIRS_NOAA20_SP', true],
+      ['2026-11-01', 'VIIRS_SNPP_SP', false], ['2026-11-02', 'VIIRS_NOAA20_SP', false]]) {
+      const j = await (await pontos(new Request(`https://x.test/api/pontos?modo=dia&data=${data}&sat=viirs`))).json();
+      assert.deepEqual([j.produto, j.falha_snpp, j.pontos.length], [produto, falha, 1], data);
+    }
+  } finally { globalThis.fetch = fetchReal; }
+});
+
 for (const arq of ['site/app.js', 'site/pt/app.js']) {
   const fonte = ler(arq);
   const trecho = fonte.slice(fonte.indexOf('const MIN_ESPERADO_JANELA'), fonte.indexOf('let pedidoAgora'));
