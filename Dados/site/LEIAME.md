@@ -1,6 +1,6 @@
 # Dados do site: calendário de queimadas da Bahia
 
-Versão 2, gerada por `Scripts/gerar_json_site.py` e completada com 2026 por `Scripts/estender_2026.py` (a versão 2 acrescenta a faixa de 2003 a 2011 e o resumo do modelo com fatores; os campos da versão 1 continuam iguais). Para refazer: `python3 -I Scripts/harmonizacao/erro_por_area.py`, `python3 -I Scripts/gerar_json_site.py` e `python3 -I Scripts/estender_2026.py` (este último lê os CSV de 2026 já baixados, não chama a API).
+Versão 2, gerada por `Scripts/gerar_json_site.py` e completada com 2026 por `Scripts/estender_2026.py` (a versão 2 acrescenta a faixa de 2003 a 2011 e o resumo do modelo com fatores; os campos da versão 1 continuam iguais). Para refazer: `python3 -I Scripts/harmonizacao/erro_por_area.py`, `python3 -I Scripts/gerar_json_site.py` `set -a; . ./.env; set +a; python3 -I Scripts/baixar_firms_2026.py` (precisa da chave do FIRMS) e `python3 -I Scripts/estender_2026.py`. O último não chama a API: lê o que o `baixar_firms_2026.py` acabou de trazer e só publica os meses que o NOAA-20 cobre por inteiro, então rode sempre os dois juntos.
 
 - `calendario_bahia.json` (cerca de 150 KB): tudo o que o site precisa
 - `calendario_bahia.csv`: a mesma série mês a mês, para o botão "Baixar CSV"
@@ -54,7 +54,7 @@ Cada item de `meses`:
 ## O que esta versão faz e não faz
 
 - Faz: técnica T1 (uma taxa por mês do ano), calibrada com 2012-02 a 2021-12 (antes da mudança de órbita do Aqua), com três correções de dado:
-  - meses em que o Suomi NPP ficou 3 ou mais dias sem dado completados com o NOAA-20 x 1,0547 (2022-07, 2022-08, 2024-06, 2024-07, 2024-11)
+  - meses em que o Suomi NPP ficou 3 ou mais dias sem dado completados com o NOAA-20 x 1,0575 (2022-07, 2022-08, 2024-06, 2024-07, 2024-11)
   - dias degradados do Aqua e dias fracos do S-NPP contados como falha (agosto de 2020 e março de 2012 saíram da calibração)
   - meses incompletos fora do "normal" de cada mês
 - Também faz: a faixa de 2003-2011 com o modelo com fatores (versão 2), 2026 até o último mês completo e qualquer área pela grade de células.

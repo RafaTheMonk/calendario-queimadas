@@ -68,8 +68,8 @@ Scripts/
   harmonizacao/               harmonization techniques, evaluation and the 7-method comparison
     fatores/                  factor model (NASA POWER, Poisson regression)
   gerar_json_site.py          builds the app data
-  baixar_firms_2026.py        2026 from the FIRMS area API
-  estender_2026.py            adds the complete months of 2026
+  baixar_firms_2026.py        2026 on, from the FIRMS area API
+  estender_2026.py            adds the complete months from 2026 on
   conferir_com_api.py         checks the downloaded files against the FIRMS API
   comparar_inpe.py            check against INPE
   processar_roi_ibama.py      detected and reported fires (IBAMA)
@@ -96,8 +96,8 @@ python3 -I Scripts/harmonizacao/fatores/baixar_power.py    # NASA POWER weather
 python3 -I Scripts/harmonizacao/fatores/versao2.py         # factor model
 python3 -I Scripts/harmonizacao/erro_por_area.py          # error by area size (read by the next step)
 python3 -I Scripts/gerar_json_site.py                      # app data
-python3 -I Scripts/baixar_firms_2026.py                    # 2026 from the FIRMS API
-python3 -I Scripts/estender_2026.py                        # adds the complete months of 2026
+python3 -I Scripts/baixar_firms_2026.py                    # 2026 on, from the FIRMS API
+python3 -I Scripts/estender_2026.py                        # adds the complete months from 2026 on
 python3 -I Scripts/harmonizacao/comparar_metodos.py        # 7-method comparison ("Methods" window)
 python3 -I Scripts/comparar_inpe.py                        # check against INPE (INPE zip files in Dados/inpe_ref/)
 python3 -I Scripts/processar_roi_ibama.py                  # detected and reported (IBAMA ROI.csv in Dados/ibama_roi/)
@@ -114,7 +114,7 @@ The app is static, with two small Vercel functions (`api/recentes` and `api/pont
 - The years 2003 to 2011 cannot be checked against VIIRS (it did not exist), so they come with a band.
 - The 7.2% error is for the whole of Bahia; smaller areas have larger errors (37.2% for one grid cell in the 2020-2023 test).
 - In 22 months of 2003-2011, Aqua counted more hotspots than in any matching calibration month (5 of the 10 record months among them), so the rate is extrapolated there.
-- 2026 only includes complete months, from the FIRMS API (VIIRS Suomi NPP, with adjusted NOAA-20 where Suomi NPP is missing). Months from near real time data are provisional: they do not carry the hotspot type and will change when the standard processing is released. NOAA-21 is not included yet.
+- From 2026 on, only complete months are included, from the FIRMS API (VIIRS Suomi NPP, with adjusted NOAA-20 where Suomi NPP is missing). Months from near real time data are provisional: they do not carry the hotspot type and will change when the standard processing is released. NOAA-21 is not included yet.
 - Fire hotspots are satellite detections, not confirmed fires.
 
 ## Data citation
