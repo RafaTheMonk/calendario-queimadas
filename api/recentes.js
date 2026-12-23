@@ -3,16 +3,21 @@
 // baixa, filtra e devolve só a contagem por dia. Resposta guardada em cache por 1 hora.
 //
 // Área: sem parâmetros, o retângulo da Bahia. Com ?celulas=L14C05,L14C06,..., só os focos cujo ponto mais
-// próximo da grade NASA POWER (0,5 x 0,625 grau) está na lista: as mesmas células que o site somou.
+// próximo da grade NASA POWER (0,5 x 0,625 grau) está na lista. O retângulo da Bahia vale nos dois casos, como na
+// série histórica por célula (Scripts/estender_2026.py): célula da borda não conta foco de fora.
 
 const URL_FIRMS = 'https://firms.modaps.eosdis.nasa.gov/data/active_fire/noaa-20-viirs-c2/csv/J1_VIIRS_C2_South_America_7d.csv';
 const AREA_BAHIA = { lonMin: -46.62, lonMax: -37.34, latMin: -18.35, latMax: -8.53 };
 const GRADE = { lon0: -46.875, dlon: 0.625, nlon: 16, lat0: -18.5, dlat: 0.5, nlat: 21 };
-// NOAA-20 para a régua do Suomi NPP (razão medida nos meses em que os dois estavam completos)
-const FATOR_NOAA20_PARA_SNPP = 1.0547;
-// a passagem da tarde do NOAA-20 sobre a Bahia é por volta das 16h UTC e o dado chega horas depois:
-// antes das 19h UTC, o dia corrente ainda está incompleto e fica fora da média
-const HORA_DIA_COMPLETO_UTC = 19;
+// NOAA-20 para a régua do Suomi NPP: igual a metodo.razao_snpp_noaa20 de site/data/calendario_bahia.json
+const FATOR_NOAA20_PARA_SNPP = 1.0575;
+// a última passagem do NOAA-20 sobre a Bahia vai até 17h43 UTC e o dado leva até 3 horas para chegar:
+// antes das 21h UTC, o dia corrente ainda está incompleto e fica fora da média
+const HORA_DIA_COMPLETO_UTC = 21;
+const MAX_DIAS = 7;
+// o arquivo da América do Sul tem dezenas de milhares de linhas: muito menos que isso é arquivo com defeito
+const MIN_LINHAS = 1000;
+const COLUNAS = ['latitude', 'longitude', 'acq_date', 'confidence'];
 
 function celulasDaUrl(url) {
   const bruto = new URL(url).searchParams.get('celulas');
@@ -22,9 +27,8 @@ function celulasDaUrl(url) {
 }
 
 function celulaDe(lat, lon) {
-  const i = Math.round((lat - GRADE.lat0) / GRADE.dlat);
-  const j = Math.round((lon - GRADE.lon0) / GRADE.dlon);
-  if (i < 0 || i >= GRADE.nlat || j < 0 || j >= GRADE.nlon) return null;
+  const i = Math.min(Math.max(Math.round((lat - GRADE.lat0) / GRADE.dlat), 0), GRADE.nlat - 1);
+  const j = Math.min(Math.max(Math.round((lon - GRADE.lon0) / GRADE.dlon), 0), GRADE.nlon - 1);
   return 'L' + String(i).padStart(2, '0') + 'C' + String(j).padStart(2, '0');
 }
 
@@ -43,28 +47,33 @@ export async function GET(request) {
     const linhas = texto.split('\n');
     const cab = linhas[0].split(',');
     const ix = Object.fromEntries(cab.map((c, i) => [c.trim(), i]));
+    if (COLUNAS.some((c) => ix[c] === undefined)) throw new Error('arquivo do FIRMS com colunas inesperadas');
     const porDia = {};
+    let validas = 0;
     let removidosBaixa = 0;
     for (let k = 1; k < linhas.length; k++) {
       const c = linhas[k].split(',');
       if (c.length !== cab.length) continue;
+      const dia = c[ix.acq_date].trim();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dia)) continue;
+      validas++;
+      // todo dia presente no arquivo entra na lista, mesmo sem foco na área: zero também conta na média
+      if (porDia[dia] === undefined) porDia[dia] = 0;
       const lat = parseFloat(c[ix.latitude]);
       const lon = parseFloat(c[ix.longitude]);
-      if (celulas) {
-        if (!celulas.has(celulaDe(lat, lon))) continue;
-      } else if (!(lon > AREA_BAHIA.lonMin && lon < AREA_BAHIA.lonMax && lat > AREA_BAHIA.latMin && lat < AREA_BAHIA.latMax)) {
-        continue;
-      }
+      if (!(lon > AREA_BAHIA.lonMin && lon < AREA_BAHIA.lonMax && lat > AREA_BAHIA.latMin && lat < AREA_BAHIA.latMax)) continue;
+      if (celulas && !celulas.has(celulaDe(lat, lon))) continue;
       const conf = (c[ix.confidence] || '').trim().toLowerCase();
       if (conf === 'low' || conf === 'l') { removidosBaixa++; continue; }
-      const dia = c[ix.acq_date];
-      porDia[dia] = (porDia[dia] || 0) + 1;
+      porDia[dia]++;
     }
+    if (validas < MIN_LINHAS) throw new Error('arquivo do FIRMS vazio ou incompleto');
     const agora = new Date();
     const hoje = agora.toISOString().slice(0, 10);
     const incompleto = agora.getUTCHours() < HORA_DIA_COMPLETO_UTC ? hoje : null;
     const dias = Object.keys(porDia).sort()
       .filter((d) => d !== incompleto)
+      .slice(-MAX_DIAS)
       .map((d) => ({ data: d, focos_noaa20: porDia[d], focos_equivalentes: Math.round(porDia[d] * FATOR_NOAA20_PARA_SNPP) }));
     const total = dias.reduce((s, d) => s + d.focos_noaa20, 0);
     const corpo = {
@@ -88,7 +97,7 @@ export async function GET(request) {
   } catch (e) {
     return new Response(JSON.stringify({ erro: String(e && e.message ? e.message : e) }), {
       status: 502,
-      headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, s-maxage=300' },
+      headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, s-maxage=120' },
     });
   }
 }
