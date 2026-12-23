@@ -1,19 +1,26 @@
 #!/usr/bin/env python3
-"""Baixa os focos VIIRS de 2026 na area da Bahia pela API de area do NASA FIRMS (precisa da MAP_KEY).
+"""Baixa os focos VIIRS de 2026 em diante na area da Bahia pela API de area do NASA FIRMS (precisa da MAP_KEY).
 
-Os arquivos anuais por pais, usados de 2003 a 2025, ainda nao existem para 2026. Pela API:
+Os arquivos anuais por pais, usados de 2003 a 2025, ainda nao existem de 2026 em diante. Pela API:
 - S-NPP: processamento padrao (SP) ate o fim do SP e quase tempo real (NRT) depois (o S-NPP parou em 02/11/2026);
 - NOAA-20: SP ate o fim do SP e NRT depois (completa os meses em que falta S-NPP).
-As datas de cada produto vem do endpoint data_availability da propria API.
+As datas de cada produto vem do endpoint data_availability da propria API e ficam gravadas em
+disponibilidade.json: e por elas que o estender_2026.py sabe que mes esta completo.
+
+Cada execucao baixa tudo de novo numa pasta vazia (uns 150 pedidos por ano de dado) e so troca a pasta
+no fim. Aproveitar arquivo antigo deixaria bloco parcial e quase tempo real ja substituido no meio da
+serie. A pasta trocada fica em Dados/firms_2026.anterior ate a execucao seguinte.
 
 A chave vem da variavel FIRMS_MAP_KEY (arquivo .env, fora do git) e nunca e impressa.
-Saida: Dados/firms_2026/<produto>_<inicio>.csv (fora do git)
+Saida: Dados/firms_2026/<produto>_<inicio>.csv e disponibilidade.json (fora do git)
 
 Uso: set -a; . ./.env; set +a; python3 -I Scripts/baixar_firms_2026.py
 """
 import csv
 import io
+import json
 import os
+import shutil
 import sys
 import time
 import urllib.request
@@ -45,25 +52,39 @@ def main():
     chave = os.environ.get("FIRMS_MAP_KEY", "").strip()
     if len(chave) != 32:
         sys.exit("defina FIRMS_MAP_KEY (arquivo .env)")
-    os.makedirs(SAIDA, exist_ok=True)
+    nova = SAIDA + ".parcial"
+    shutil.rmtree(nova, ignore_errors=True)
+    os.makedirs(nova)
     disp = {l["data_id"]: (date.fromisoformat(l["min_date"]), date.fromisoformat(l["max_date"]))
             for l in csv.DictReader(io.StringIO(pedir("%s/data_availability/csv/%s/all" % (API, chave))))}
+    if not disp.keys() & {"VIIRS_NOAA20_SP", "VIIRS_NOAA20_NRT"}:
+        raise RuntimeError("a API nao informou a disponibilidade do NOAA-20")
+    usados = {}
     for p in PRODUTOS:
+        if p not in disp or disp[p][1] < INICIO:
+            print("%s: sem dado de %s em diante na API, pulado" % (p, INICIO), flush=True)
+            continue
         ini, fim = disp[p]
         ini = max(ini, INICIO)
+        usados[p] = [ini.isoformat(), fim.isoformat()]
         print("%s: %s a %s" % (p, ini, fim), flush=True)
         d = ini
         while d <= fim:
             n = min(DIAS_POR_PEDIDO, (fim - d).days + 1)
-            arq = os.path.join(SAIDA, "%s_%s.csv" % (p, d.isoformat()))
-            if not os.path.exists(arq):
-                texto = pedir("%s/area/csv/%s/%s/%s/%d/%s" % (API, chave, p, AREA, n, d.isoformat()))
-                if not texto.startswith("latitude"):
-                    raise RuntimeError("resposta inesperada para %s %s: %s" % (p, d, texto[:120].replace(chave, "***")))
-                with open(arq, "w", encoding="utf-8") as f:
-                    f.write(texto)
-                time.sleep(0.5)
+            texto = pedir("%s/area/csv/%s/%s/%s/%d/%s" % (API, chave, p, AREA, n, d.isoformat()))
+            if not texto.startswith("latitude"):
+                raise RuntimeError("resposta inesperada para %s %s: %s" % (p, d, texto[:120].replace(chave, "***")))
+            with open(os.path.join(nova, "%s_%s.csv" % (p, d.isoformat())), "w", encoding="utf-8") as f:
+                f.write(texto)
+            time.sleep(0.5)
             d += timedelta(days=n)
+    with open(os.path.join(nova, "disponibilidade.json"), "w", encoding="utf-8") as f:
+        json.dump(usados, f, indent=1)
+    anterior = SAIDA + ".anterior"
+    shutil.rmtree(anterior, ignore_errors=True)
+    if os.path.isdir(SAIDA):
+        os.rename(SAIDA, anterior)
+    os.rename(nova, SAIDA)
     print("ok:", len(os.listdir(SAIDA)), "arquivos em", os.path.relpath(SAIDA, RAIZ))
 
 
