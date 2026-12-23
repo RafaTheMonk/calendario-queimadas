@@ -1,4 +1,6 @@
 :root {
+  color-scheme: light;
+  --link: #b93a0a;
   --fundo: #faf7f3;
   --superficie: #ffffff;
   --superficie-2: #f4efe9;
@@ -21,6 +23,8 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --link: #ff9a6b;
     --fundo: #0f0c0a;
     --superficie: #1a1512;
     --superficie-2: #221b17;
@@ -42,6 +46,8 @@
 }
 
 :root[data-theme="dark"] {
+  color-scheme: dark;
+  --link: #ff9a6b;
   --fundo: #0f0c0a;
   --superficie: #1a1512;
   --superficie-2: #221b17;
@@ -291,6 +297,7 @@ button.chip:hover { filter: brightness(1.05); }
 @media (prefers-reduced-motion: reduce) { .janela[open] { animation: none; } }
 .janela-topo { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding: 18px 22px 12px; border-bottom: 1px solid var(--borda); }
 .janela-corpo { padding: 16px 22px 22px; overflow: auto; }
+.janela-corpo a:not(.botao) { color: var(--link); }
 .janela-corpo .alternar, .janela-corpo .chave, .janela-corpo .seletor { margin-bottom: 10px; }
 .fechar { flex: none; width: 38px; height: 38px; border-radius: 999px; border: 1px solid var(--borda); background: var(--superficie-2); color: var(--texto); font-size: 22px; line-height: 1; cursor: pointer; }
 .fechar:hover { background: var(--borda); }
