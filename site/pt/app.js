@@ -976,8 +976,8 @@ async function comparacaoMetodos() {
     </ul>
     <h3>E a mistura, que errou menos?</h3>
     <p>Ela ganhou por pouco: ${num1(r.mistura.teste_erro_pct)}% contra ${num1(t1.teste_erro_pct)}% no teste, e em ${r.mistura.anos_que_ganha_da_taxa_por_mes} de ${nAnos} anos. Com tão poucos anos de dado, uma diferença desse tamanho ainda pode ser acaso, e o site ainda não calcula a fórmula com pesos para cada área do mapa. Por isso o número principal segue com a taxa por mês e a mistura fica como próximo teste.</p>
-    <h3>Conferência de fora</h3>
-    <p>Comparamos a série convertida com a do satélite de referência do INPE, que não passa pela nossa conversão. O desenho dos anos bate e o salto de 2012 some. <a href="#inpe" data-janela="inpe">Veja a conferência com o INPE</a>.</p>
+    <h3>E o INPE?</h3>
+    <p>O satélite de referência do INPE é o MODIS Aqua, com os mesmos focos que convertemos, então comparar com ele não prova a conversão. Só mostra que o salto de 2012 vem da troca de satélite. A prova é o erro em anos escondidos. <a href="#inpe" data-janela="inpe">Veja a comparação com o INPE</a>.</p>
     <h3>Correlação não é prova</h3>
     <p>A ordem dos meses, do mais fraco ao mais forte, tem correlação de ${num3(c.taxa_por_mes)} com a taxa por mês. Mas o Aqua sem conversão nenhuma já chega a ${num3(c.aqua_sem_conversao)}, porque seca e chuva mandam no ano. Por isso medimos pelo erro em focos, não pela correlação.</p>
     <p class="nota">* ${d.notas.join(' ')} Os anos de 2024 e 2025 ficam fora da escolha porque a órbita do Aqua mudou; o erro de cada método nesses anos está no JSON.</p>`;
@@ -1000,12 +1000,13 @@ async function comparacaoInpe() {
   const num2 = (n) => n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const iguais = (a, b) => a[0] === b[0];
   document.getElementById('inpe-intro').innerHTML = `
-    <p>O INPE publica os focos de um <strong>satélite de referência</strong>, o mesmo desde 2003, justamente para comparar anos. É uma série que não passa pela nossa conversão. Se a harmonização estiver certa, as duas séries têm que subir e descer juntas, sem salto em 2012.</p>
+    <p>O INPE publica os focos de um <strong>satélite de referência</strong>, o mesmo desde 2003, justamente para comparar anos.</p>
+    <p><strong>Isto não prova a nossa conversão.</strong> O satélite de referência do INPE é o MODIS Aqua, e os focos dele são os mesmos focos do Aqua que nós convertemos: de 2003 a 2017, ${num1(r.focos_iguais_ao_aqua_pct['2003-2017'])}% têm o mesmo dia e a mesma coordenada do arquivo do NASA FIRMS (pelo menos ${num1(r.focos_iguais_ao_aqua_pct['2018-2021'])}% por ano de 2018 a 2021). O que a comparação mostra é de onde vem o salto de 2012: da troca de satélite. A prova da conversão é o teste em anos escondidos.</p>
     <div class="metricas">
       <div><strong>${num3(r.correlacao_anual)}</strong><span>correlação ano a ano com o INPE (sem harmonizar: ${num2(r.correlacao_anual_sem_harmonizar)})</span></div>
       <div><strong>${num3(r.correlacao_mensal)}</strong><span>correlação mês a mês</span></div>
       <div><strong>${r.mes_pico_igual} de ${r.n_anos}</strong><span>anos com o mesmo mês de pico</span></div>
-      <div><strong>${r.top5_inpe[0]}</strong><span>${iguais(r.top5_inpe, r.top5_nossa) ? 'ano com mais fogo nas duas séries' : 'ano com mais fogo no INPE (nosso: ' + r.top5_nossa[0] + ')'}</span></div>
+      <div><strong>${r.top5_inpe[0]}</strong><span>${iguais(r.top5_inpe, r.top5_nossa) ? 'ano com mais focos nas duas séries' : 'ano com mais focos no INPE (nosso: ' + r.top5_nossa[0] + ')'}</span></div>
     </div>`;
 
   const nomes = { inpe: 'INPE, satélite de referência', nossa: 'Régua de Fogo (harmonizada)', crua: 'Sem harmonizar' };
@@ -1048,15 +1049,14 @@ async function comparacaoInpe() {
   document.getElementById('inpe-leitura').innerHTML = `
     <h3>O que a comparação mostra</h3>
     <ul>
-      <li><strong>O salto de 2012 some.</strong> Sem harmonizar, a nossa contagem passa de ${num1(r.razao_sem_harmonizar_2011)} para ${num1(r.razao_sem_harmonizar_2012)} focos para cada foco do INPE de 2011 para 2012, um salto de ${num1(r.salto_sem_harmonizar_vezes)} vezes só pela troca de satélite. Harmonizada, fica em ${num1(r.razao_media_2003_2011)} de 2003 a 2011 e ${num1(r.razao_media_2012_2021)} de 2012 a 2021: sobra uma diferença de ${num1(r.diferenca_entre_periodos_pct)}%.</li>
-      <li><strong>Os anos sobem e descem juntos, mas isso sozinho não prova nada.</strong> Correlação de ${num3(r.correlacao_anual)} ano a ano e ${num3(r.correlacao_mensal)} mês a mês. O MODIS Aqua cru, sem conversão nenhuma, já chega a ${num3(r.correlacao_anual_aqua_sem_conversao)}, porque o satélite de referência do INPE é o próprio Aqua. O que a comparação mostra de fato é o item acima: o salto de 2012 some. Emendando MODIS até 2011 e VIIRS depois, sem harmonizar, a correlação cai para ${num2(r.correlacao_anual_sem_harmonizar)}.</li>
-      <li><strong>Os piores anos coincidem.</strong> Cinco anos com mais fogo no INPE: ${r.top5_inpe.join(', ')}. Na Régua de Fogo: ${r.top5_nossa.join(', ')}.</li>
-      ${depois.length ? `<li><strong>A mudança de órbita do Aqua aparece no INPE também.</strong> A hora mais comum das passagens era ${h[0].hora_utc_mais_comum_inpe}h UTC até ${ultimoAntes.ano} e passa a ${depois[0].hora_utc_mais_comum_inpe}h UTC em ${depois.map((a) => a.ano).join(' e ')}. É a mesma deriva que encontramos nos dados da NASA, confirmada por outra fonte.</li>` : ''}
+      <li><strong>O salto de 2012 vem da troca de satélite.</strong> Sem harmonizar, a nossa contagem passa de ${num1(r.razao_sem_harmonizar_2011)} para ${num1(r.razao_sem_harmonizar_2012)} focos para cada foco do INPE de 2011 para 2012, um salto de ${num1(r.salto_sem_harmonizar_vezes)} vezes só pela troca de satélite. Harmonizada, fica em ${num1(r.razao_media_2003_2011)} de 2003 a 2011 e ${num1(r.razao_media_2012_2021)} de 2012 a 2021: sobra uma diferença de ${num1(r.diferenca_entre_periodos_pct)}%, que vem do contorno do estado e dos focos da noite, não da conversão. Qualquer conjunto de taxas com a média certa passaria nesta conferência.</li>
+      <li><strong>Os anos sobem e descem juntos porque o dado é o mesmo.</strong> Correlação de ${num3(r.correlacao_anual)} ano a ano e ${num3(r.correlacao_mensal)} mês a mês. O MODIS Aqua cru, sem conversão nenhuma, já chega a ${num3(r.correlacao_anual_aqua_sem_conversao)}, porque o satélite de referência do INPE é o próprio Aqua. Emendando MODIS até 2011 e VIIRS depois, sem harmonizar, a correlação cai para ${num2(r.correlacao_anual_sem_harmonizar)}.</li>
+      ${depois.length ? `<li><strong>A mudança de órbita do Aqua aparece aqui também.</strong> A hora mais comum das passagens era ${h[0].hora_utc_mais_comum_inpe}h UTC até ${ultimoAntes.ano} e passa a ${depois[0].hora_utc_mais_comum_inpe}h UTC em ${depois.map((a) => a.ano).join(' e ')}. É a mesma deriva que encontramos nos dados da NASA, vista no mesmo satélite.</li>` : ''}
     </ul>
     <h3>Como ler</h3>
     <ul>
-      <li>O INPE conta bem menos focos que a nossa série: usa outro processamento e só os focos dentro do contorno oficial do estado. Nós usamos um retângulo em volta da Bahia, que pega pedaços dos estados vizinhos. Por isso a comparação é do desenho da série, não do número absoluto.</li>
-      <li>A hora das passagens, por volta das 13h30 na Bahia, indica que o satélite de referência é o MODIS Aqua, o mesmo que usamos como base. Por isso a conferência confirma a forma da série, mas não resolve a diferença entre o Aqua e o Terra antes de 2012. A faixa de incerteza desse período continua.</li>
+      <li>O INPE conta bem menos focos que a nossa série: só tem os focos do Aqua de dia, sem converter para o VIIRS, e só os de dentro do contorno oficial do estado. Nós usamos um retângulo em volta da Bahia, que pega pedaços dos estados vizinhos. Por isso a comparação é do desenho da série, não do número absoluto.</li>
+      <li>Se o Aqua tivesse perdido ou somado focos antes de 2012, o INPE teria o mesmo erro. Por isso a comparação não diz nada sobre o nível de 2003 a 2011, e a faixa desse período continua.</li>
     </ul>
     <p class="nota">Fonte: ${d.fonte}, <a href="${d.url_fonte}" target="_blank" rel="noopener">dataserver-coids.inpe.br</a>. Contagem dos focos com estado igual a Bahia, de 2003 a 2025.</p>`;
 }
@@ -1206,10 +1206,10 @@ async function metodologia() {
 
     <h3>2. Todos os testes que fizemos</h3>
     <div class="testes">
-      ${card('Anos não vistos', 'Aprendendo só com 2012 a 2019, quanto ele acerta 2020 a 2023?', `<strong>${num1(t1.teste_erro_pct)}%</strong>de erro por mês em ${t1.teste_n_meses} meses, desvio total de ${pct(t1.teste_vies_pct)}.`, true, null)}
-      ${card('Escondendo um ano de cada vez', '2020 a 2023 foi só um período de sorte?', `<strong>${num1(t1.um_ano_fora_erro_pct)}%</strong>de erro escondendo cada ano de 2013 a 2023 (${t1.um_ano_fora_n_meses} meses). Taxa única: ${num1(unica.um_ano_fora_erro_pct)}%.`, true, null)}
-      ${card('7 métodos, mesma prova', 'A taxa por mês é mesmo a melhor escolha?', `<strong>${num1(t1.teste_erro_pct)}%</strong>o menor erro entre os métodos usados sozinhos. A posição no ranking decorou os dados (${num1(METODOS.metodos.ranking.anos_que_viu_erro_pct)}% nos anos vistos, ${num1(METODOS.metodos.ranking.teste_erro_pct)}% nos novos).`, true, 'metodos')}
-      ${card('Conferência com o INPE', 'O salto de 2012 some em outro processamento do mesmo satélite?', `<strong>${num1(ri.diferenca_entre_periodos_pct)}%</strong>de diferença na razão nossa/INPE antes e depois de 2012, contra um salto de ${num1(ri.salto_sem_harmonizar_vezes)} vezes sem harmonizar. A correlação ano a ano é ${num3(ri.correlacao_anual)}, mas o Aqua cru já chega a ${num3(ri.correlacao_anual_aqua_sem_conversao)}: o satélite de referência do INPE é o Aqua.`, true, 'inpe')}
+      ${card('Anos não vistos', 'Aprendendo só com 2012 a 2019, quanto ele acerta 2020 a 2023?', `<strong>${num1(t1.teste_erro_pct)}%</strong>de erro nos focos, em ${t1.teste_n_meses} meses, desvio total de ${pct(t1.teste_vies_pct)}.`, true, null)}
+      ${card('Escondendo um ano de cada vez', '2020 a 2023 foi só um período de sorte?', `<strong>${num1(t1.um_ano_fora_erro_pct)}%</strong>de erro escondendo cada ano de 2013 a 2023 (${t1.um_ano_fora_n_meses} meses). Taxa única: ${num1(unica.um_ano_fora_erro_pct)}%. De 2012 a 2023 o intervalo é de ${Math.round(v.incerteza.erro_wape_ic95_pct[0])}% a ${Math.round(v.incerteza.erro_wape_ic95_pct[1])}%.`, true, null)}
+      ${card('7 métodos, mesma prova', 'A taxa por mês é mesmo a melhor escolha?', `<strong>${num1(t1.teste_erro_pct)}%</strong>ganha da taxa única em 10 de 12 anos e é a mais simples de conferir. Misturas erraram um pouco menos. A posição no ranking decorou os dados (${num1(METODOS.metodos.ranking.anos_que_viu_erro_pct)}% nos anos vistos, ${num1(METODOS.metodos.ranking.teste_erro_pct)}% nos novos).`, true, 'metodos')}
+      ${card('Comparação com o INPE', 'A série do INPE prova a conversão?', `<strong>Não</strong>O satélite de referência do INPE é o Aqua, com os mesmos focos que convertemos. A comparação só mostra que o salto de ${num1(ri.salto_sem_harmonizar_vezes)} vezes em 2012 vem da troca de satélite.`, false, 'inpe')}
       ${card('Conferência dos dados: API do FIRMS', 'Os arquivos que baixamos são iguais aos da API oficial da NASA?', `<strong>${viirsApi.iguais} de ${viirsApi.n}</strong>janelas do VIIRS batem exatamente. O MODIS difere em ${pct(Math.round(modisApi.dif * 100) / 100)} (versão de processamento mais nova nos arquivos anuais).`, true, null)}
       ${card('Completude dos dados', 'Há buracos no registro dos satélites?', `<strong>&gt;99%</strong>dos dias com dado: ${COMPLETUDE.map(([n, p]) => `${n} ${p.toLocaleString('pt-BR')}%`).join(', ')}. Meses com falha são sinalizados.`, true, null)}
       ${card('Outras regiões', 'O método só funciona na Bahia?', `<strong>${outrosGanham} de ${outros.length}</strong>outros países em que a taxa por mês ganha da taxa única em anos não vistos (${outrosUmAnoFora} de ${outros.length} escondendo um ano de cada vez). Sofre com pouco fogo (Portugal) e com anos recordes (Canadá 2023).`, false, null)}
@@ -1242,7 +1242,7 @@ python3 -I Scripts/completude_firms.py           # completude dos dados
 python3 -I Scripts/harmonizacao/erro_por_area.py  # erro por tamanho de área (antes da linha seguinte)
 python3 -I Scripts/gerar_json_site.py            # monta a série harmonizada
 python3 -I Scripts/harmonizacao/comparar_metodos.py   # 7 métodos, mesma prova
-python3 -I Scripts/comparar_inpe.py              # conferência com o INPE
+python3 -I Scripts/comparar_inpe.py              # comparação com o INPE
 python3 -I Scripts/conferir_com_api.py           # confere os arquivos com a API do FIRMS
 python3 -I Scripts/replicar_regiao.py Argentina  # o método em outro país
 python3 -I Scripts/resumo_regioes.py             # resumo de todas as regiões</div>`;
@@ -1315,9 +1315,10 @@ function metodo() {
     <p class="nota">Testados e descartados por não mudarem a relação: ${descartados}. Comparação no teste: taxa por mês ${comp.T1.erro_mensal_pct.toLocaleString('pt-BR')}% de erro, modelo com fatores ${comp.modelo_v2.erro_mensal_pct.toLocaleString('pt-BR')}%. O número principal usa a taxa por mês. <a href="#metodos" data-janela="metodos">Veja a comparação dos 7 métodos testados</a>.</p>
     <h3>O que descobrimos antes de 2012</h3>
     <p>${f.descoberta}</p>
-    <p class="nota">Média anual de 2003 a 2011, em focos equivalentes VIIRS: ${fmt(f.media_anual_2003_2011.t1_terra)} pelo Terra, ${fmt(f.media_anual_2003_2011.fatores_aqua)} pelo modelo com fatores e ${fmt(f.media_anual_2003_2011.t1_aqua)} pela taxa por mês do Aqua. VIIRS real de 2012 a 2021: ${fmt(f.viirs_real_media_anual_2012_2021)} por ano.</p>` : ''}
-    <h3>Conferência com o INPE</h3>
-    <p>Comparamos a série harmonizada com a do satélite de referência do INPE. Esse satélite é o MODIS Aqua, o mesmo que convertemos, então uma correlação alta sozinha prova pouco: o Aqua cru correlaciona quase igual. A prova é que a razão entre a nossa série e a do INPE fica quase a mesma antes e depois de 2012, enquanto sem harmonizar ela salta em 2012. <a href="#inpe" data-janela="inpe">Ver a comparação</a>.</p>
+    <p>A discordância só existe de dia: à noite os dois concordam. Na Bahia, a contagem maior de antes de 2012 aparece na passagem do começo da tarde, do Aqua (+73%), e bem menos na da manhã, do Terra (+14%). Na Argentina, Austrália, Canadá, México e Estados Unidos a relação quase não mudou, sinal de que não é defeito de satélite, mas a Bolívia e a Indonésia também mudaram. O dado não fecha a causa.</p>
+    <p class="nota">Média anual de 2003 a 2011, em focos equivalentes VIIRS: ${fmt(f.media_anual_2003_2011.t1_terra)} pelo Terra, ${fmt(f.media_anual_2003_2011.fatores_aqua)} pelo modelo com fatores e ${fmt(f.media_anual_2003_2011.t1_aqua)} pela taxa por mês do Aqua. Outras conversões razoáveis que testamos dão de 179 a 198 mil. O número principal é a leitura do Aqua, no alto, e o dado não permite escolher entre elas. VIIRS real de 2012 a 2021: ${fmt(f.viirs_real_media_anual_2012_2021)} por ano.</p>` : ''}
+    <h3>Comparação com o INPE</h3>
+    <p>O satélite de referência do INPE é o MODIS Aqua, com os mesmos focos que convertemos, então comparar com ele não prova a conversão. Só mostra que o salto de 2012 vem da troca de satélite. A prova é o erro em anos escondidos. <a href="#inpe" data-janela="inpe">Veja a comparação com o INPE</a>.</p>
     <h3>O método funciona em outros lugares</h3>
     <p>Os scripts recalculam as taxas para qualquer país do arquivo do FIRMS. Rodamos a mesma prova em 10 países com fogo muito diferente (Argentina, Austrália, Bolívia, Canadá, Chile, Indonésia, México, Portugal, África do Sul e Estados Unidos). Em anos não vistos (2020 a 2023), a taxa por mês ganhou da taxa única em 8 dos 10 países (além da Bahia) e em 9 de 10 escondendo um ano de cada vez. O erro ficou entre 6,7% e 10,6% no México, África do Sul, Austrália, Argentina, Bolívia e Estados Unidos. O método sofre onde há pouco fogo (Portugal, mediana de 99 focos VIIRS por mês) e com anos recordes fora da calibração (Canadá 2023). As taxas mudam muito entre regiões (julho: de 4,0 na Argentina a 14,5 no Canadá), por isso precisam ser recalculadas em cada região, nunca copiadas.</p>
     <h3>Áreas menores</h3>

@@ -172,8 +172,8 @@
         </button>
         <button type="button" class="bloco-abrir bloco-largo" data-janela="inpe">
           <span class="bloco-icone" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 16l5-6 4 3 8-8"/><path d="M3 20l5-5 4 3 8-8" stroke-dasharray="2.5 2.5"/></svg></span>
-          <span class="bloco-titulo">Check against INPE</span>
-          <span class="bloco-texto">Our series against INPE's reference satellite series (another processing of MODIS Aqua): same shape, no 2012 jump.</span>
+          <span class="bloco-titulo">Comparison with INPE</span>
+          <span class="bloco-texto">INPE's reference satellite is the same MODIS Aqua we convert: what this comparison shows and what it does not prove.</span>
         </button>
         <button type="button" class="bloco-abrir bloco-largo" data-janela="relatados">
           <span class="bloco-icone" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 21V4h11l-1.5 4L15 12H4"/><path d="M17 15l2 2 3-4"/></svg></span>
@@ -344,16 +344,16 @@
 
   <dialog class="janela" id="janela-inpe" aria-labelledby="t-inpe">
     <div class="janela-topo">
-      <h2 id="t-inpe">Check against INPE</h2>
+      <h2 id="t-inpe">Comparison with INPE</h2>
       <button class="fechar" type="button" aria-label="Close">×</button>
     </div>
     <div class="janela-corpo metodo">
       <div id="inpe-intro"><p>Loading the comparison...</p></div>
-      <h3>Both series, same shape</h3>
+      <h3>Both series over the years</h3>
       <p class="nota">Each series divided by its own 2012 to 2021 mean (= 100), to compare the shape and not the size.</p>
       <div id="graf-inpe" class="grafico" role="img" aria-label="Hotspots per year: INPE, Régua de Fogo and unharmonized data, as an index"></div>
       <h3>How many of our hotspots for each INPE hotspot</h3>
-      <p class="nota">If the conversion is right, this ratio stays similar before and after 2012.</p>
+      <p class="nota">Without conversion the ratio jumps in 2012, when the satellite changes. A stable ratio does not prove that each monthly ratio is right.</p>
       <div id="graf-inpe-razao" class="grafico baixo" role="img" aria-label="Ratio between our series and INPE, by year"></div>
       <div id="inpe-leitura"></div>
       <div class="baixar">
