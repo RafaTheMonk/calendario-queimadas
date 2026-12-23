@@ -13,8 +13,8 @@ Versão 2, gerada por `Scripts/gerar_json_site.py` e completada com 2026 por `Sc
 | `area` | nome e retângulo (lon/lat) | título, destacar no mapa |
 | `unidade` | "focos equivalentes VIIRS Suomi NPP 375 m" | legenda |
 | `fonte`, `citacao` | NASA FIRMS e a frase oficial de citação | rodapé e página "como funciona" |
-| `periodo` | 2003-01 a 2026-10; 2026 vem da API do FIRMS e os meses do quase tempo real são provisórios | aviso na tela |
-| `meses` | 286 meses, um objeto por mês (ver abaixo) | calendário, gráfico, CSV |
+| `periodo` | 2003-01 a 2026-11; 2026 vem da API do FIRMS e os meses do quase tempo real são provisórios | aviso na tela |
+| `meses` | 287 meses, um objeto por mês (ver abaixo) | calendário, gráfico, CSV |
 | `normal_por_mes` | mediana, média, p25 e p75 de cada mês do ano (chaves "01" a "12") | cartão "mês x normal", legenda |
 | `totais_por_ano` | total de focos, meses, mês de pico e, de 2003 a 2012, a faixa do ano | coluna de totais ao lado da grade |
 | `top10_meses` | os 10 meses com mais fogo | destaque |

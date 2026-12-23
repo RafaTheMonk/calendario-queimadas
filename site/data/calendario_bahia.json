@@ -14,8 +14,8 @@
  "citacao": "We acknowledge the use of imagery from the NASA LANCE FIRMS (https://earthdata.nasa.gov/firms), part of the NASA Earth Science Data and Information System (ESDIS).",
  "periodo": {
   "inicio": "2003-01",
-  "fim": "2026-10",
-  "observacao": "2026 vai de janeiro a outubro, pela API do FIRMS (VIIRS). Meses do quase tempo real ficam como provisórios. O mês corrente aparece só no painel dos últimos dias."
+  "fim": "2026-11",
+  "observacao": "2026 vai de janeiro a novembro, pela API do FIRMS (VIIRS). Meses do quase tempo real ficam como provisórios. O mês corrente aparece só no painel dos últimos dias."
  },
  "meses": [
   {
@@ -2084,7 +2084,7 @@
    "dias_fracos_viirs": null,
    "anomalia_pct": 34.2,
    "classe": "normal",
-   "posicao_no_mes": 12,
+   "posicao_no_mes": 13,
    "faixa_inferior": 5787,
    "faixa_superior": 7577,
    "leituras": {
@@ -2684,7 +2684,7 @@
    "dias_fracos_viirs": null,
    "anomalia_pct": -54.3,
    "classe": "abaixo do normal",
-   "posicao_no_mes": 23,
+   "posicao_no_mes": 24,
    "faixa_inferior": 2383,
    "faixa_superior": 3295,
    "leituras": {
@@ -2939,7 +2939,7 @@
    "dias_fracos_viirs": 0,
    "anomalia_pct": -35.7,
    "classe": "normal",
-   "posicao_no_mes": 18,
+   "posicao_no_mes": 19,
    "faixa_inferior": null,
    "faixa_superior": null
   },
@@ -3179,7 +3179,7 @@
    "dias_fracos_viirs": 0,
    "anomalia_pct": -1.8,
    "classe": "normal",
-   "posicao_no_mes": 16,
+   "posicao_no_mes": 17,
    "faixa_inferior": null,
    "faixa_superior": null
   },
@@ -3419,7 +3419,7 @@
    "dias_fracos_viirs": 0,
    "anomalia_pct": 1.8,
    "classe": "normal",
-   "posicao_no_mes": 15,
+   "posicao_no_mes": 16,
    "faixa_inferior": null,
    "faixa_superior": null
   },
@@ -3899,7 +3899,7 @@
    "dias_fracos_viirs": 0,
    "anomalia_pct": 12.0,
    "classe": "normal",
-   "posicao_no_mes": 13,
+   "posicao_no_mes": 14,
    "faixa_inferior": null,
    "faixa_superior": null
   },
@@ -4139,7 +4139,7 @@
    "dias_fracos_viirs": 0,
    "anomalia_pct": -38.0,
    "classe": "abaixo do normal",
-   "posicao_no_mes": 19,
+   "posicao_no_mes": 20,
    "faixa_inferior": null,
    "faixa_superior": null
   },
@@ -4379,7 +4379,7 @@
    "dias_fracos_viirs": 0,
    "anomalia_pct": -46.8,
    "classe": "abaixo do normal",
-   "posicao_no_mes": 20,
+   "posicao_no_mes": 21,
    "faixa_inferior": null,
    "faixa_superior": null
   },
@@ -4859,7 +4859,7 @@
    "dias_fracos_viirs": 0,
    "anomalia_pct": 2.9,
    "classe": "normal",
-   "posicao_no_mes": 14,
+   "posicao_no_mes": 15,
    "faixa_inferior": null,
    "faixa_superior": null
   },
@@ -5099,7 +5099,7 @@
    "dias_fracos_viirs": 0,
    "anomalia_pct": -48.0,
    "classe": "abaixo do normal",
-   "posicao_no_mes": 22,
+   "posicao_no_mes": 23,
    "faixa_inferior": null,
    "faixa_superior": null
   },
@@ -5339,7 +5339,7 @@
    "dias_fracos_viirs": 0,
    "anomalia_pct": -47.0,
    "classe": "abaixo do normal",
-   "posicao_no_mes": 21,
+   "posicao_no_mes": 22,
    "faixa_inferior": null,
    "faixa_superior": null
   },
@@ -5819,7 +5819,7 @@
    "dias_fracos_viirs": 1,
    "anomalia_pct": -9.9,
    "classe": "normal",
-   "posicao_no_mes": 17,
+   "posicao_no_mes": 18,
    "faixa_inferior": null,
    "faixa_superior": null
   },
@@ -6220,16 +6220,16 @@
    "mes": "2026-08",
    "ano": 2026,
    "mes_num": 8,
-   "focos": 13283,
-   "origem": "VIIRS",
-   "qualidade": "provisorio",
+   "focos": 13756,
+   "origem": "VIIRS NOAA-20 ajustado",
+   "qualidade": "corrigido",
    "modis_bruto": null,
-   "viirs_real": 13283,
+   "viirs_real": 12579,
    "modis_convertido": null,
    "dias_sem_dado_aqua": null,
    "dias_degradados_aqua": null,
-   "dias_sem_dado_viirs": 1,
-   "anomalia_pct": 19.2,
+   "dias_sem_dado_viirs": 3,
+   "anomalia_pct": 23.4,
    "classe": "normal",
    "faixa_inferior": null,
    "faixa_superior": null,
@@ -6239,16 +6239,16 @@
    "mes": "2026-09",
    "ano": 2026,
    "mes_num": 9,
-   "focos": 24123,
+   "focos": 24042,
    "origem": "VIIRS",
-   "qualidade": "provisorio",
+   "qualidade": "completo",
    "modis_bruto": null,
-   "viirs_real": 24123,
+   "viirs_real": 24042,
    "modis_convertido": null,
    "dias_sem_dado_aqua": null,
    "dias_degradados_aqua": null,
    "dias_sem_dado_viirs": 0,
-   "anomalia_pct": -21.6,
+   "anomalia_pct": -21.8,
    "classe": "abaixo do normal",
    "faixa_inferior": null,
    "faixa_superior": null,
@@ -6272,6 +6272,25 @@
    "faixa_inferior": null,
    "faixa_superior": null,
    "posicao_no_mes": 19
+  },
+  {
+   "mes": "2026-11",
+   "ano": 2026,
+   "mes_num": 11,
+   "focos": 7772,
+   "origem": "VIIRS NOAA-20 ajustado",
+   "qualidade": "provisorio",
+   "modis_bruto": null,
+   "viirs_real": 331,
+   "modis_convertido": null,
+   "dias_sem_dado_aqua": null,
+   "dias_degradados_aqua": null,
+   "dias_sem_dado_viirs": 28,
+   "anomalia_pct": 37.7,
+   "classe": "normal",
+   "faixa_inferior": null,
+   "faixa_superior": null,
+   "posicao_no_mes": 12
   }
  ],
  "normal_por_mes": {
@@ -6520,8 +6539,8 @@
   },
   {
    "ano": 2026,
-   "focos": 83182,
-   "meses": 10,
+   "focos": 91346,
+   "meses": 11,
    "mes_pico": "2026-09",
    "faixa_inferior": null,
    "faixa_superior": null
@@ -6963,7 +6982,7 @@
    "A partir de 2022 a órbita do satélite Aqua mudou (passa mais tarde), por isso a calibração vai só até 2021.",
    "Área é um retângulo, não o contorno oficial da Bahia.",
    "Dias degradados só são detectados de 2012 em diante, quando há o VIIRS para comparar.",
-   "2026 vai de janeiro a outubro. Os meses que vêm do quase tempo real do FIRMS são provisórios: não trazem o tipo do foco (podem incluir fontes industriais, menos de 1% na Bahia) e mudam quando sair o processamento padrão."
+   "2026 vai de janeiro a novembro. Os meses que vêm do quase tempo real do FIRMS são provisórios: não trazem o tipo do foco (podem incluir fontes industriais, menos de 1% na Bahia) e mudam quando sair o processamento padrão."
   ]
  }
 }
