@@ -37,9 +37,10 @@ Cada item de `meses`:
 | `posicao_no_mes` | 17 | ranking: "17º setembro com mais fogo desde 2003" |
 | `modis_bruto`, `viirs_real` | 6274, 30307 | gráfico "antes e depois" (o salto entre sensores) |
 | `modis_convertido` | 36632 | o que a conversão daria, inclusive nos anos com VIIRS |
-| `dias_sem_dado_aqua`, `dias_degradados_aqua`, `dias_sem_dado_viirs` | 0, 0, 1 | detalhe técnico no tooltip |
+| `dias_sem_dado_aqua`, `dias_degradados_aqua`, `dias_sem_dado_viirs` | 0, 0, 1 | detalhe técnico no tooltip. `dias_sem_dado_aqua` já inclui os degradados: não somar os dois |
 | `faixa_inferior`, `faixa_superior` | 75255, 110619 (2007-09) | **só de 2003-01 a 2012-01**: faixa entre as leituras. Nos meses do VIIRS fica `null` |
 | `leituras` | `{"t1_aqua": 110619, "fatores_aqua": 100408, "t1_terra": 75255}` | as três estimativas de onde sai a faixa (só antes de 2012) |
+| `classe_depende_da_leitura` | true | só antes de 2012: as três leituras não dão a mesma classe, então não mostrar `classe` nem `posicao_no_mes` como certas |
 
 ## Sugestões para a tela
 
@@ -63,4 +64,4 @@ Cada item de `meses`:
 
 ## Resumo
 
-O número central (`focos`) é a T1, que teve o menor erro entre os métodos simples no teste (a mistura com o modelo com fatores errou um pouco menos, mas a diferença pode ser acaso). Antes de 2012 esse número é a leitura do Aqua, quase sempre no teto da faixa. A faixa de 2003 a 2011 vem da discordância entre os dois MODIS. 2007 é o ano mais forte em todas as leituras.
+O número central (`focos`) é a T1, escolhida por ser simples e ganhar da taxa única em 10 de 12 anos (misturas erraram um pouco menos). Antes de 2012 esse número é a leitura do Aqua, no alto do plausível. Nos totais por ano, a faixa soma a margem de erro da conversão. A faixa de 2003 a 2011 vem da discordância entre os dois MODIS. 2007 é o ano mais forte em todas as leituras.

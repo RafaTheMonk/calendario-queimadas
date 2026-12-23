@@ -19,7 +19,9 @@ Saida: Dados/site/calendario_bahia.json e .csv, copiados tambem para site/data/
 """
 import csv
 import json
+import math
 import os
+import random
 import statistics
 import sys
 from collections import defaultdict
@@ -136,6 +138,41 @@ def fatores_noaa20(dados):
             soma[g][0] += d["snpp"]
             soma[g][1] += d["n20"]
     return {k: soma[k in MESES_AUGE][0] / soma[k in MESES_AUGE][1] for k in range(1, 13)}
+
+
+def classificar(v, p25, p75, mes_num):
+    c = "%02d" % mes_num
+    return "acima do normal" if v > p75[c] else ("abaixo do normal" if v < p25[c] else "normal")
+
+
+def incerteza_da_conversao(dados, sorteios=5000):
+    """Erro da taxa por mes escondendo um ano por vez, de 2012 a 2023, com intervalo por sorteio de anos."""
+    ok = [m for m in comum.lista_meses("2012-02", "2023-12")
+          if dados[m]["sem_aqua"] < LIMITE and (dados[m]["sem_snpp"] or 0) < LIMITE]
+    anos = sorted({m[:4] for m in ok})
+    por_ano, erros_mes = {}, []
+    for ano in anos:
+        treino = [m for m in ok if m[:4] != ano and m <= CALIB_FIM]
+        erro = real = previsto = 0.0
+        for m in (x for x in ok if x[:4] == ano):
+            iguais = [t for t in treino if t[5:7] == m[5:7]]
+            p = dados[m]["aqua"] * sum(dados[t]["snpp"] for t in iguais) / sum(dados[t]["aqua"] for t in iguais)
+            v = dados[m]["snpp"]
+            erro, real, previsto = erro + abs(p - v), real + v, previsto + p
+            erros_mes.append(abs(p - v) / v)
+        por_ano[ano] = (erro, real, previsto / real - 1)
+    wape = lambda lista: 100 * sum(por_ano[a][0] for a in lista) / sum(por_ano[a][1] for a in lista)
+    sorteio = random.Random(20122023)
+    w = sorted(wape(sorteio.choices(anos, k=len(anos))) for _ in range(sorteios))
+    desvios = [por_ano[a][2] for a in anos]
+    return {
+        "desenho": "um ano escondido por vez, %s a %s (%d meses válidos)" % (anos[0], anos[-1], len(ok)),
+        "erro_wape_pct": round(wape(anos), 1),
+        "erro_wape_ic95_pct": [round(w[int(0.025 * sorteios)], 1), round(w[int(0.975 * sorteios)], 1)],
+        "erro_mes_tipico_pct": {"mediana": round(100 * statistics.median(erros_mes), 1), "media": round(100 * statistics.mean(erros_mes), 1)},
+        "erro_total_anual_medio_pct": round(100 * statistics.mean(abs(x) for x in desvios), 1),
+        "margem_total_anual_pct": round(1.96 * 100 * math.sqrt(statistics.mean(x * x for x in desvios)), 1),
+    }
 
 
 def razao_terra_aqua_por_ano():
@@ -287,9 +324,14 @@ def main():
             s["faixa_inferior"] = int(r["faixa_inferior"])
             s["faixa_superior"] = int(r["faixa_superior"])
             s["leituras"] = {"t1_aqua": int(r["t1_aqua"]), "fatores_aqua": int(r["fatores_aqua"]), "t1_terra": int(r["t1_terra"])}
+            classes = {classificar(v, p25, p75, s["mes_num"]) for v in s["leituras"].values()}
+            s["classe_depende_da_leitura"] = len(classes) > 1
         else:
             s["faixa_inferior"] = s["faixa_superior"] = None
 
+
+    incerteza = incerteza_da_conversao(dados)
+    margem = incerteza["margem_total_anual_pct"] / 100
     totais = defaultdict(lambda: {"focos": 0, "meses": 0})
     pico = {}
     for s in serie:
@@ -298,16 +340,17 @@ def main():
         t["meses"] += 1
         if s["ano"] not in pico or s["focos"] > pico[s["ano"]]["focos"]:
             pico[s["ano"]] = {"mes": s["mes"], "focos": s["focos"]}
-    # faixa anual: nos meses com faixa entra a faixa; nos outros, o proprio valor (ex.: 2012 so tem faixa em janeiro)
+    # faixa anual: nos meses com faixa entra a faixa entre leituras mais a margem de erro da conversao; nos outros, o proprio valor (ex.: 2012 so tem faixa em janeiro)
     anos_com_faixa = {s["ano"] for s in serie if s["faixa_inferior"] is not None}
     faixa_ano = defaultdict(lambda: [0, 0])
     for s in serie:
         if s["ano"] in anos_com_faixa:
-            faixa_ano[s["ano"]][0] += s["faixa_inferior"] if s["faixa_inferior"] is not None else s["focos"]
-            faixa_ano[s["ano"]][1] += s["faixa_superior"] if s["faixa_superior"] is not None else s["focos"]
+            tem = s["faixa_inferior"] is not None
+            faixa_ano[s["ano"]][0] += s["faixa_inferior"] * (1 - margem) if tem else s["focos"]
+            faixa_ano[s["ano"]][1] += s["faixa_superior"] * (1 + margem) if tem else s["focos"]
     totais_ano = [{"ano": a, "focos": v["focos"], "meses": v["meses"], "mes_pico": pico[a]["mes"],
-                   "faixa_inferior": faixa_ano[a][0] if a in faixa_ano else None,
-                   "faixa_superior": faixa_ano[a][1] if a in faixa_ano else None} for a, v in sorted(totais.items())]
+                   "faixa_inferior": round(faixa_ano[a][0]) if a in faixa_ano else None,
+                   "faixa_superior": round(faixa_ano[a][1]) if a in faixa_ano else None} for a, v in sorted(totais.items())]
     ranking = sorted(serie, key=lambda s: s["focos"], reverse=True)[:10]
 
     # meses de 2003 a 2012-01 em que o Aqua contou mais focos que em qualquer mes igual da calibracao:
@@ -384,6 +427,7 @@ def main():
         }
     validacao["taxas_publicadas"] = ("As taxas do teste foram aprendidas só com 2012-2019. As taxas publicadas foram refeitas depois, "
                                      "com o mesmo método, usando %s a %s." % (CALIB_INI, CALIB_FIM))
+    validacao["incerteza"] = incerteza
     # erro em areas menores que a Bahia (Scripts/harmonizacao/erro_por_area.py)
     arq_area = os.path.join(RAIZ, "Dados", "harmonizado", "erro_por_area.json")
     erro_area = None
@@ -395,7 +439,7 @@ def main():
     if erro_area:
         lim_area = ("Os %s%% de erro valem para a Bahia inteira. Em áreas menores o erro cresce: no teste de 2020-2023 foi de "
                     "%s%% em blocos de cerca de 110 x 135 km e de %s%% numa célula de cerca de 55 x 68 km. Antes de 2012 não há VIIRS "
-                    "para medir; o erro de 2020-2023 é a melhor referência." % (
+                    "para medir: a melhor referência é cerca de 8%%, o erro do teste sem a regra dos dias degradados, que depende do VIIRS." % (
                         fmt_pct(validacao["erro_mensal_wape_pct"]), fmt_pct(erro_area["bloco_2x2"]["erro_mensal_wape_pct"]),
                         fmt_pct(erro_area["celula"]["erro_mensal_wape_pct"])))
     else:
@@ -436,8 +480,14 @@ def main():
             "validacao": validacao,
             "fatores": fatores_resumo,
             "limitacoes": [
-                "O número central é a taxa por mês, que teve o menor erro entre os métodos simples no teste. A mistura com o modelo de fatores errou um pouco menos, mas a diferença pode ser acaso. O modelo de fatores explica a variação e ajuda a dar a faixa de 2003-2011.",
-                "De 2003 a 2011 o número central é a leitura do Aqua, que fica quase sempre no teto da faixa; a leitura do Terra dá menos fogo. Recordes e posições desse período dependem dessa escolha.",
+                "O número central é a taxa por mês, escolhida por ser simples e ganhar da taxa única em 10 de 12 anos. Não é a melhor possível: misturas com o modelo de fatores ou com a leitura do Terra erraram um pouco menos.",
+                "De 2003 a 2011 o número central é a leitura do Aqua, no alto do que é plausível: outras formas razoáveis de converter dão de 179 a 198 mil focos por ano, contra 204 mil. O dado não permite escolher entre elas. Só 2007 como ano com mais focos vale em todas as leituras.",
+                "O aumento de focos antes de 2012 aparece na passagem da tarde do Aqua (+73%). Na passagem da manhã, do Terra, é de +14%, e nas da noite a contagem era até um pouco menor.",
+                ("Nos totais por ano, a faixa soma a diferença entre as leituras e a margem de erro da conversão (%s%%). Nos meses, a faixa é só a "
+                 "diferença entre as leituras. Nenhuma das duas é um intervalo de confiança. A margem é a da Bahia inteira: em área menor o erro é maior que ela." % fmt_pct(incerteza["margem_total_anual_pct"])),
+                "Antes de 2012, a classe do mês (acima, normal ou abaixo) depende da leitura em %d de 109 meses, e a posição de cada mês também." % sum(bool(s.get("classe_depende_da_leitura")) for s in serie),
+                "Desde 2 de novembro de 2026 a série vem só do NOAA-20 convertido: o erro típico de um mês é de uns 4%, até 19% no pior mês medido.",
+                "Foco não é incêndio nem área queimada: o mesmo fogo pode gerar vários focos, e mais em setembro que em janeiro.",
                 validacao["taxas_publicadas"],
                 "De 2003 a 2011 não há VIIRS para conferir: os valores desse período são estimativas, por isso vêm com faixa.",
                 "O normal de cada mês (mediana e faixa entre os percentis 25 e 75) usa os anos medidos pelo VIIRS, de 2012 a 2025.",
@@ -454,7 +504,7 @@ def main():
                      "saiu" if len(sairam_por_fracos) == 1 else "saíram")),
                 "A série fecha em dezembro de 2025; 2026 aparece só no painel dos últimos dias.",
                 "A partir de 2022 a órbita do satélite Aqua mudou (passa mais tarde), por isso a calibração vai só até 2021.",
-                "Área é um retângulo, não o contorno oficial da Bahia.",
+                "Área é um retângulo, não o contorno oficial da Bahia: cerca de metade dos focos está em estados vizinhos.",
                 "Dias degradados só são detectados de 2012 em diante, quando há o VIIRS para comparar.",
             ],
         },
@@ -464,7 +514,7 @@ def main():
     with open(os.path.join(SAIDA, "calendario_bahia.json"), "w", encoding="utf-8") as f:
         json.dump(saida, f, ensure_ascii=False, indent=1)
     campos = ["mes", "ano", "mes_num", "focos", "faixa_inferior", "faixa_superior", "origem", "qualidade", "anomalia_pct", "classe", "posicao_no_mes",
-              "modis_bruto", "viirs_real", "modis_convertido", "dias_sem_dado_aqua", "dias_degradados_aqua", "dias_sem_dado_viirs", "dias_fracos_viirs"]
+              "modis_bruto", "viirs_real", "modis_convertido", "dias_sem_dado_aqua", "dias_degradados_aqua", "dias_sem_dado_viirs", "dias_fracos_viirs", "classe_depende_da_leitura"]
     with open(os.path.join(SAIDA, "calendario_bahia.csv"), "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=campos, extrasaction="ignore")
         w.writeheader()
@@ -480,6 +530,7 @@ def main():
 
     gerar_celulas(serie, razao, n20_mes)
     print("razao S-NPP/NOAA-20:", round(razao_snpp_n20, 4), "por mes:", {k: round(v, 4) for k, v in n20_mes.items()})
+    print("incerteza:", incerteza)
     print("taxa por mes:", {k: round(v, 2) for k, v in razao.items()})
     print("meses excluidos da calibracao:", excluidos)
     print("corrigidos:", [(s["mes"], s["origem"], s["focos"]) for s in serie if s["qualidade"] != "completo"])
