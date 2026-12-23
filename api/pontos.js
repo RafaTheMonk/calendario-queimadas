@@ -17,8 +17,17 @@ const LIMITE_PONTOS = 20000;
 // o arquivo de 7 dias da América do Sul tem dezenas de milhares de linhas: muito menos que isso é defeito
 const MIN_LINHAS_RECENTES = 1000;
 const COLUNAS = ['latitude', 'longitude', 'acq_date', 'acq_time', 'satellite', 'confidence', 'frp'];
-// o S-NPP parou em 02/11/2026; depois disso o VIIRS do dia vem do NOAA-20
-const FIM_SNPP = '2026-11-02';
+// o S-NPP parou em 02/11/2026 antes da passagem da tarde: desse dia em diante o VIIRS do dia vem do NOAA-20
+const FIM_SNPP = '2026-11-01';
+// períodos em que o S-NPP não coletou na Bahia e o NOAA-20 viu fogo: sem dado, não sem fogo
+const FALHAS_SNPP = [
+  ['2022-06-28', '2022-06-28'], ['2022-07-27', '2022-08-10'], ['2023-07-26', '2023-07-27'],
+  ['2024-05-30', '2024-06-03'], ['2024-07-10', '2024-07-16'], ['2024-07-25', '2024-07-28'],
+  ['2024-09-26', '2024-09-26'], ['2024-11-03', '2024-11-06'], ['2026-03-03', '2026-03-03'],
+  ['2026-03-10', '2026-03-12'], ['2026-04-28', '2026-04-30'], ['2026-06-01', '2026-06-02'],
+  ['2026-07-11', '2026-07-16'], ['2026-08-03', '2026-08-05'],
+];
+const snppFalhou = (data) => FALHAS_SNPP.some(([ini, fim]) => ini <= data && data <= fim);
 
 let disponibilidade = null;  // datas de cada produto, guardadas enquanto a função estiver viva
 
@@ -70,7 +79,7 @@ async function produtoDoDia(chave, data, sat) {
   }
   const opcoes = sat === 'modis'
     ? ['MODIS_SP', 'MODIS_NRT']
-    : (data <= FIM_SNPP ? ['VIIRS_SNPP_SP', 'VIIRS_SNPP_NRT'] : ['VIIRS_NOAA20_SP', 'VIIRS_NOAA20_NRT']);
+    : (data <= FIM_SNPP && !snppFalhou(data) ? ['VIIRS_SNPP_SP', 'VIIRS_SNPP_NRT'] : ['VIIRS_NOAA20_SP', 'VIIRS_NOAA20_NRT']);
   return opcoes.find((p) => disponibilidade[p] && disponibilidade[p][0] <= data && data <= disponibilidade[p][1]) || null;
 }
 
@@ -125,7 +134,7 @@ export async function GET(request) {
     const { pontos, fora } = lerCsv(texto);
     const recente = (Date.now() - Date.parse(data)) < 3 * 86400000;
     return resposta({
-      modo, data, sat, produto,
+      modo, data, sat, produto, falha_snpp: sat === 'viirs' && snppFalhou(data),
       fonte: `NASA FIRMS, ${produto.replace(/_/g, ' ')}`,
       campos: ['lat', 'lon', 'data', 'hora_utc', 'frp', 'satelite'], removidos: fora, pontos,
     }, 200, recente ? 'public, s-maxage=900' : 'public, s-maxage=86400, stale-while-revalidate=604800');

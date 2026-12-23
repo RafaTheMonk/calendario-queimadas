@@ -795,6 +795,7 @@ function contagemFocos() {
       const nAqua = j.pontos.filter((p) => p[5] === 'Aqua').length;  // a taxa foi calibrada só com o Aqua
       txt += ` Na régua do VIIRS, os ${fmt(nAqua)} focos do Aqua vezes a taxa de ${MESES_LONGO[Number(j.data.slice(5, 7)) - 1]} (${num1(taxa)}) dão cerca de ${fmt(nAqua * taxa)} na Bahia (a taxa foi calibrada só com o Aqua). Num dia só, a conversão varia mais que no mês.`;
     }
+    if (j.falha_snpp) txt += ' O Suomi NPP não coletou nesse dia, então estes focos são do NOAA-20.';
     msg.textContent = txt + ` Fonte: ${j.fonte}. Toque num ponto para ver hora e potência.`;
   } else {
     msg.textContent = `${fmt(n)} focos na Bahia nos últimos 7 dias.${naArea} Fonte: ${j.fonte}. Toque num ponto para ver hora e potência.`;
