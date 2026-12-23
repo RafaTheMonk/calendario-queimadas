@@ -14,6 +14,9 @@ const API = 'https://firms.modaps.eosdis.nasa.gov/api';
 const AREA = { lonMin: -46.62, lonMax: -37.34, latMin: -18.35, latMax: -8.53 };
 const AREA_API = '-46.62,-18.35,-37.34,-8.53';
 const LIMITE_PONTOS = 20000;
+// o arquivo de 7 dias da América do Sul tem dezenas de milhares de linhas: muito menos que isso é defeito
+const MIN_LINHAS_RECENTES = 1000;
+const COLUNAS = ['latitude', 'longitude', 'acq_date', 'acq_time', 'satellite', 'confidence', 'frp'];
 // o S-NPP parou em 02/11/2026; depois disso o VIIRS do dia vem do NOAA-20
 const FIM_SNPP = '2026-11-02';
 
@@ -26,10 +29,12 @@ function resposta(corpo, status, cache) {
   });
 }
 
-function lerCsv(texto) {
+function lerCsv(texto, minLinhas = 0) {
   const linhas = texto.split('\n');
   const cab = linhas[0].split(',').map((c) => c.trim());
   const ix = Object.fromEntries(cab.map((c, i) => [c, i]));
+  if (COLUNAS.some((c) => ix[c] === undefined)) throw new Error('arquivo do FIRMS com colunas inesperadas');
+  if (linhas.filter((l) => l.split(',').length === cab.length).length - 1 < minLinhas) throw new Error('arquivo do FIRMS incompleto');
   const pontos = [];
   let fora = 0;
   for (let k = 1; k < linhas.length; k++) {
@@ -89,7 +94,7 @@ export async function GET(request) {
     if (modo === 'recentes') {
       const r = await fetch(URL_RECENTES, { headers: { 'User-Agent': 'regua-de-fogo' } });
       if (!r.ok) throw new Error('FIRMS respondeu ' + r.status);
-      const { pontos, fora } = lerCsv(await r.text());
+      const { pontos, fora } = lerCsv(await r.text(), MIN_LINHAS_RECENTES);
       return resposta({
         modo, fonte: 'NASA FIRMS, VIIRS NOAA-20, quase tempo real (últimos 7 dias)',
         atualizado_em: r.headers.get('last-modified'), campos: ['lat', 'lon', 'data', 'hora_utc', 'frp', 'satelite'],
