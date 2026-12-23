@@ -11,7 +11,11 @@
   "correlacao_mensal": 0.992,
   "correlacao_anual_sem_harmonizar": -0.129,
   "correlacao_anual_aqua_sem_conversao": 0.984,
-  "nota_referencia": "O satélite de referência do INPE é o MODIS Aqua (mesmo sensor da entrada da conversão), então a correlação alta não prova a taxa antes de 2012. O que a comparação mostra é que a razão entre a nossa série e a do INPE fica estável antes e depois de 2012.",
+  "nota_referencia": "O satélite de referência do INPE é o MODIS Aqua (mesmo sensor da entrada da conversão), com os mesmos focos, então a comparação não prova a conversão. Ela mostra só que o salto de 2012 vem da troca de satélite.",
+  "focos_iguais_ao_aqua_pct": {
+   "2003-2017": 100.0,
+   "2018-2021": 91.3
+  },
   "mes_pico_igual": 21,
   "n_anos": 23,
   "top5_inpe": [

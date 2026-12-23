@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
-"""Compara a serie harmonizada da Bahia com a serie do satelite de referencia do INPE (validacao externa).
+"""Compara a serie harmonizada da Bahia com a serie do satelite de referencia do INPE.
 
-O INPE (Programa Queimadas) publica os focos do "satelite de referencia", o mesmo satelite desde 2003,
-justamente para comparar anos. Se a nossa harmonizacao estiver certa, a nossa serie tem que ter o mesmo
-desenho da do INPE, sem o salto de 2012. Sem harmonizar, a razao contra o INPE pula na troca de satelite.
+Nao e uma validacao da conversao: o satelite de referencia do INPE e o MODIS Aqua, e os focos dele sao os
+mesmos focos do Aqua que o FIRMS publica (mesmo dia e mesma coordenada, medido em focos_iguais_ao_aqua_pct).
+A comparacao mostra so que o salto de 2012 vem da troca de satelite. Quem prova a conversao e o teste em
+anos escondidos.
 
 Entrada:
   Dados/inpe_ref/focos_br_ref_AAAA.zip (2003 a 2025), baixados de
   https://dataserver-coids.inpe.br/queimadas/queimadas/focos/csv/anual/Brasil_sat_ref/  (fora do git)
+  Dados/firms_bahia/modis_AAAA_bahia.csv (para medir os focos iguais)
   Dados/site/calendario_bahia.json (gerado por Scripts/gerar_json_site.py)
 Saida: Dados/site/inpe.json e copia em site/data/inpe.json
 
@@ -47,6 +49,27 @@ def ler_inpe(ano):
                 por_mes[data[:7]] += 1
                 horas[data[11:13]] += 1
     return por_mes, horas
+
+
+def focos_iguais(ano):
+    """% dos focos do INPE, no retangulo da Bahia, com um foco do Aqua no FIRMS no mesmo dia e coordenada (0,001 grau)."""
+    aqua = set()
+    with open(os.path.join(RAIZ, "Dados", "firms_bahia", "modis_%d_bahia.csv" % ano), newline="", encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            if r["satellite"] == "Aqua":
+                aqua.add((r["acq_date"], round(float(r["latitude"]) * 1000), round(float(r["longitude"]) * 1000)))
+    n = iguais = 0
+    with zipfile.ZipFile(os.path.join(DIR_INPE, "focos_br_ref_%d.zip" % ano)) as z:
+        nome = [x for x in z.namelist() if x.endswith(".csv")][0]
+        with z.open(nome) as f:
+            for r in csv.DictReader(io.TextIOWrapper(f, encoding="utf-8", errors="replace")):
+                lat, lon = float(r["lat"]), float(r["lon"])
+                if not (-46.62 < lon < -37.34 and -18.35 < lat < -8.53):
+                    continue
+                n += 1
+                y, x, dia = round(lat * 1000), round(lon * 1000), r["data_pas"][:10]
+                iguais += any((dia, y + i, x + j) in aqua for i in (-1, 0, 1) for j in (-1, 0, 1))
+    return 100 * iguais / n
 
 
 def ranks(v):
@@ -108,6 +131,10 @@ def main():
     top = lambda d: [a for a, _ in sorted(d.items(), key=lambda x: -x[1])[:5]]
     razao = lambda d, ini, fim: sum(d[a] for a in range(ini, fim + 1)) / sum(inpe[a] for a in range(ini, fim + 1))
     r_antes, r_depois = razao(nossa, 2003, 2011), razao(nossa, 2012, 2021)
+    pct = {a: focos_iguais(a) for a in range(2003, 2022)}
+    print("  focos iguais ao Aqua do FIRMS:", {a: round(v, 1) for a, v in pct.items()})
+    iguais_ate_2017 = round(min(pct[a] for a in range(2003, 2018)), 1)
+    iguais_2018_2021 = round(min(pct[a] for a in range(2018, 2022)), 1)
     resumo = {
         "correlacao_anual": round(corr(vi, vn), 3),
         "correlacao_anual_ranking": round(corr(ranks(vi), ranks(vn)), 3),
@@ -115,8 +142,9 @@ def main():
         "correlacao_anual_sem_harmonizar": round(corr(vi, vc), 3),
         "correlacao_anual_aqua_sem_conversao": round(corr(vi, [aqua[a] for a in ANOS]), 3),
         "nota_referencia": ("O satélite de referência do INPE é o MODIS Aqua (mesmo sensor da entrada da conversão), "
-                            "então a correlação alta não prova a taxa antes de 2012. O que a comparação mostra é que a "
-                            "razão entre a nossa série e a do INPE fica estável antes e depois de 2012."),
+                            "com os mesmos focos, então a comparação não prova a conversão. Ela mostra só que o salto de "
+                            "2012 vem da troca de satélite."),
+        "focos_iguais_ao_aqua_pct": {"2003-2017": iguais_ate_2017, "2018-2021": iguais_2018_2021},
         "mes_pico_igual": sum(1 for x in anos_saida if x["mes_pico_inpe"] == x["mes_pico_nossa"]),
         "n_anos": len(ANOS),
         "top5_inpe": top(inpe), "top5_nossa": top(nossa),
