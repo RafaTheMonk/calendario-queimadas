@@ -24,6 +24,8 @@ const ANO_ATUAL = HOJE.getFullYear();
 const ULTIMO_ANO_NORMAL = 2025;  // o normal usa os anos medidos pelo VIIRS de 2012 a 2025, como a série da Bahia
 
 const fmt = (n) => (n === null || n === undefined) ? 'no data' : Math.round(n).toLocaleString('en-US');
+// valor por dia: com uma casa decimal quando é pequeno, para não virar 0
+const fmtDia = (n) => (n < 10 ? n.toLocaleString('en-US', { maximumFractionDigits: 1 }) : fmt(n));
 const pct = (n) => (n > 0 ? '+' : '') + n.toLocaleString('en-US', { maximumFractionDigits: 1 }) + '%';
 const milhar = (v) => (v >= 1000 ? Math.round(v / 1000) + 'k' : v);
 const css = (nome) => getComputedStyle(document.documentElement).getPropertyValue(nome).trim();
@@ -405,6 +407,26 @@ function heroGrafico() {
   });
 }
 
+// Normal dos mesmos dias que o painel soma: cada dia usa o normal do próprio mês (na virada do mês a janela
+// pega dois meses). Devolve o esperado para a janela inteira; somar percentis é uma aproximação.
+const MIN_ESPERADO_JANELA = 10;  // abaixo disso, percentual e etiqueta não querem dizer nada
+function compararJanela(dias, total, nm) {
+  const soma = { mediana: 0, p25: 0, p75: 0, media: 0 };
+  const meses = [];
+  dias.forEach((d) => {
+    const [ano, mes] = d.data.split('-').map(Number);
+    const noMes = new Date(ano, mes, 0).getDate();
+    const chave = String(mes).padStart(2, '0');
+    Object.keys(soma).forEach((k) => { soma[k] += (nm[k] ? nm[k][chave] : 0) / noMes; });
+    if (!meses.includes(mes)) meses.push(mes);
+  });
+  return {
+    esperado: soma, meses, poucos: soma.mediana < MIN_ESPERADO_JANELA,
+    classe: total > soma.p75 ? 'acima do normal' : (total < soma.p25 ? 'abaixo do normal' : 'normal'),
+    anomalia: soma.mediana ? Math.round((total - soma.mediana) / soma.mediana * 1000) / 10 : null,
+  };
+}
+
 let pedidoAgora = 0;
 async function agora() {
   const meuPedido = ++pedidoAgora;
@@ -415,8 +437,10 @@ async function agora() {
   const nomeMes = MESES_LONGO[MES_ATUAL - 1];
   const tag = document.getElementById('agora-tag');
   document.getElementById('agora-titulo').textContent = `Now: ${nomeMes} ${ANO_ATUAL}`;
-  document.getElementById('agora-normal').textContent =
-    `${nomeMes} normal: ${fmt(porDia(nm.mediana[chave]))} hotspots per day (median of the years measured by VIIRS, 2012 to 2025; normal range ${fmt(porDia(nm.p25[chave]))} to ${fmt(porDia(nm.p75[chave]))}${nm.media ? `; mean ${fmt(porDia(nm.media[chave]))}` : ''}). Expected for the whole month: about ${fmt(nm.mediana[chave])} hotspots.`;
+  const textoNormal = (quem, esp, n) =>
+    `${quem} normal: ${fmtDia(esp.mediana / n)} hotspots per day (median of the years measured by VIIRS, 2012 to 2025; normal range ${fmtDia(esp.p25 / n)} to ${fmtDia(esp.p75 / n)}${nm.media ? `; mean ${fmtDia(esp.media / n)}` : ''}). Expected for the whole of ${nomeMes}: about ${fmt(nm.mediana[chave])} hotspots.`;
+  const doMes = Object.fromEntries(['mediana', 'p25', 'p75', 'media'].map((k) => [k, nm[k] ? nm[k][chave] : 0]));
+  document.getElementById('agora-normal').textContent = textoNormal(nomeMes, doMes, diasNoMes);
   try {
     let url = 'api/recentes';
     if (estado.area.tipo !== 'bahia') url += '?celulas=' + DADOS.celulas_ids.join(',');
@@ -426,22 +450,25 @@ async function agora() {
     if (meuPedido !== pedidoAgora) return;
     const dias = j.dias || [];
     if (!dias.length) throw new Error('sem dias');
-    const media = dias.reduce((s, d) => s + d.focos_equivalentes, 0) / dias.length;
-    const lo = porDia(nm.p25[chave]);
-    const hi = porDia(nm.p75[chave]);
-    const med = porDia(nm.mediana[chave]);
-    const classe = media > hi ? 'acima do normal' : (media < lo ? 'abaixo do normal' : 'normal');
-    document.getElementById('agora-valor').textContent = fmt(media);
-    document.getElementById('agora-unidade').textContent = 'hotspots per day';
-    tag.textContent = rotuloClasse(classe);
-    tag.className = 'tag ' + classeTag(classe);
-    document.getElementById('agora-comparacao').textContent = `${pct(Math.round((media - med) / med * 1000) / 10)} compared with the ${nomeMes} median`;
+    const total = j.total_equivalente;
+    const c = compararJanela(dias, total, nm);
+    const nomes = c.meses.map((m) => MESES_LONGO[m - 1]).join(' and ');
+    document.getElementById('agora-normal').textContent = textoNormal(nomes, c.esperado, dias.length);
+    document.getElementById('agora-valor').textContent = c.poucos ? fmt(total) : fmtDia(total / dias.length);
+    document.getElementById('agora-unidade').textContent = c.poucos ? `hotspots in the last ${dias.length} days` : 'hotspots per day';
+    tag.hidden = c.poucos;
+    tag.textContent = rotuloClasse(c.classe);
+    tag.className = 'tag ' + classeTag(c.classe);
+    document.getElementById('agora-comparacao').textContent = c.poucos
+      ? `About ${fmtDia(c.esperado.mediana)} expected for these days: too few for a percentage.`
+      : `${pct(c.anomalia)} compared with the ${nomes} median`;
     const dm = (d) => MESES[Number(d.data.slice(5, 7)) - 1] + ' ' + Number(d.data.slice(8, 10));
     const atual = j.atualizado_em ? new Date(j.atualizado_em).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
-    document.getElementById('agora-fonte').textContent = `Mean of the last ${dias.length} complete days (${dm(dias[0])} to ${dm(dias[dias.length - 1])}) against the ${nomeMes} normal. Source: NASA FIRMS, VIIRS NOAA-20 near real time, converted to the historical ruler${atual ? '; file from ' + atual : ''}. Provisional data; the calendar series runs to ${MESES_LONGO[Number(OFICIAL.periodo.fim.slice(5, 7)) - 1]} ${OFICIAL.periodo.fim.slice(0, 4)}.`;
+    document.getElementById('agora-fonte').textContent = `${c.poucos ? 'Total for' : 'Mean of'} the last ${dias.length} complete days (${dm(dias[0])} to ${dm(dias[dias.length - 1])}) against the ${nomes} normal. Source: NASA FIRMS, VIIRS NOAA-20 near real time, converted to the historical ruler${atual ? '; file from ' + atual : ''}. Provisional data; the calendar series runs to ${MESES_LONGO[Number(OFICIAL.periodo.fim.slice(5, 7)) - 1]} ${OFICIAL.periodo.fim.slice(0, 4)}.`;
   } catch (e) {
     if (meuPedido !== pedidoAgora) return;
-    document.getElementById('agora-valor').textContent = fmt(porDia(nm.mediana[chave]));
+    document.getElementById('agora-valor').textContent = fmtDia(porDia(nm.mediana[chave]));
+    tag.hidden = false;
     document.getElementById('agora-unidade').textContent = 'hotspots per day in a typical ' + nomeMes;
     tag.textContent = 'expected';
     tag.className = 'tag normal';

@@ -19,6 +19,8 @@ const ANO_ATUAL = HOJE.getFullYear();
 const ULTIMO_ANO_NORMAL = 2025;  // o normal usa os anos medidos pelo VIIRS de 2012 a 2025, como a série da Bahia
 
 const fmt = (n) => (n === null || n === undefined) ? 'sem dado' : Math.round(n).toLocaleString('pt-BR');
+// valor por dia: com uma casa decimal quando é pequeno, para não virar 0
+const fmtDia = (n) => (n < 10 ? n.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) : fmt(n));
 const pct = (n) => (n > 0 ? '+' : '') + n.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%';
 const css = (nome) => getComputedStyle(document.documentElement).getPropertyValue(nome).trim();
 
@@ -379,6 +381,26 @@ function heroGrafico() {
   });
 }
 
+// Normal dos mesmos dias que o painel soma: cada dia usa o normal do próprio mês (na virada do mês a janela
+// pega dois meses). Devolve o esperado para a janela inteira; somar percentis é uma aproximação.
+const MIN_ESPERADO_JANELA = 10;  // abaixo disso, percentual e etiqueta não querem dizer nada
+function compararJanela(dias, total, nm) {
+  const soma = { mediana: 0, p25: 0, p75: 0, media: 0 };
+  const meses = [];
+  dias.forEach((d) => {
+    const [ano, mes] = d.data.split('-').map(Number);
+    const noMes = new Date(ano, mes, 0).getDate();
+    const chave = String(mes).padStart(2, '0');
+    Object.keys(soma).forEach((k) => { soma[k] += (nm[k] ? nm[k][chave] : 0) / noMes; });
+    if (!meses.includes(mes)) meses.push(mes);
+  });
+  return {
+    esperado: soma, meses, poucos: soma.mediana < MIN_ESPERADO_JANELA,
+    classe: total > soma.p75 ? 'acima do normal' : (total < soma.p25 ? 'abaixo do normal' : 'normal'),
+    anomalia: soma.mediana ? Math.round((total - soma.mediana) / soma.mediana * 1000) / 10 : null,
+  };
+}
+
 let pedidoAgora = 0;
 async function agora() {
   const meuPedido = ++pedidoAgora;
@@ -389,8 +411,10 @@ async function agora() {
   const nomeMes = MESES_LONGO[MES_ATUAL - 1];
   const tag = document.getElementById('agora-tag');
   document.getElementById('agora-titulo').textContent = `Agora: ${nomeMes} de ${ANO_ATUAL}`;
-  document.getElementById('agora-normal').textContent =
-    `Normal de ${nomeMes}: ${fmt(porDia(nm.mediana[chave]))} focos por dia (mediana dos anos medidos pelo VIIRS, 2012 a 2025; faixa normal de ${fmt(porDia(nm.p25[chave]))} a ${fmt(porDia(nm.p75[chave]))}${nm.media ? `; média de ${fmt(porDia(nm.media[chave]))}` : ''}). Esperado para o mês inteiro: cerca de ${fmt(nm.mediana[chave])} focos.`;
+  const textoNormal = (quem, esp, n) =>
+    `Normal de ${quem}: ${fmtDia(esp.mediana / n)} focos por dia (mediana dos anos medidos pelo VIIRS, 2012 a 2025; faixa normal de ${fmtDia(esp.p25 / n)} a ${fmtDia(esp.p75 / n)}${nm.media ? `; média de ${fmtDia(esp.media / n)}` : ''}). Esperado para ${nomeMes} inteiro: cerca de ${fmt(nm.mediana[chave])} focos.`;
+  const doMes = Object.fromEntries(['mediana', 'p25', 'p75', 'media'].map((k) => [k, nm[k] ? nm[k][chave] : 0]));
+  document.getElementById('agora-normal').textContent = textoNormal(nomeMes, doMes, diasNoMes);
   try {
     let url = '../api/recentes';
     if (estado.area.tipo !== 'bahia') url += '?celulas=' + DADOS.celulas_ids.join(',');
@@ -400,22 +424,25 @@ async function agora() {
     if (meuPedido !== pedidoAgora) return;
     const dias = j.dias || [];
     if (!dias.length) throw new Error('sem dias');
-    const media = dias.reduce((s, d) => s + d.focos_equivalentes, 0) / dias.length;
-    const lo = porDia(nm.p25[chave]);
-    const hi = porDia(nm.p75[chave]);
-    const med = porDia(nm.mediana[chave]);
-    const classe = media > hi ? 'acima do normal' : (media < lo ? 'abaixo do normal' : 'normal');
-    document.getElementById('agora-valor').textContent = fmt(media);
-    document.getElementById('agora-unidade').textContent = 'focos por dia';
-    tag.textContent = classe;
-    tag.className = 'tag ' + classeTag(classe);
-    document.getElementById('agora-comparacao').textContent = `${pct(Math.round((media - med) / med * 1000) / 10)} em relação à mediana de ${nomeMes}`;
+    const total = j.total_equivalente;
+    const c = compararJanela(dias, total, nm);
+    const nomes = c.meses.map((m) => MESES_LONGO[m - 1]).join(' e ');
+    document.getElementById('agora-normal').textContent = textoNormal(nomes, c.esperado, dias.length);
+    document.getElementById('agora-valor').textContent = c.poucos ? fmt(total) : fmtDia(total / dias.length);
+    document.getElementById('agora-unidade').textContent = c.poucos ? `focos nos últimos ${dias.length} dias` : 'focos por dia';
+    tag.hidden = c.poucos;
+    tag.textContent = c.classe;
+    tag.className = 'tag ' + classeTag(c.classe);
+    document.getElementById('agora-comparacao').textContent = c.poucos
+      ? `Esperado para esses dias: cerca de ${fmtDia(c.esperado.mediana)}. É pouco para calcular percentual.`
+      : `${pct(c.anomalia)} em relação à mediana de ${nomes}`;
     const dm = (d) => d.data.slice(8, 10) + '/' + d.data.slice(5, 7);
     const atual = j.atualizado_em ? new Date(j.atualizado_em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
-    document.getElementById('agora-fonte').textContent = `Média dos últimos ${dias.length} dias completos (${dm(dias[0])} a ${dm(dias[dias.length - 1])}) contra o normal de ${nomeMes}. Fonte: NASA FIRMS, VIIRS NOAA-20 em quase tempo real, convertido para a régua do histórico${atual ? '; arquivo de ' + atual : ''}. Dado provisório; a série do calendário vai até ${MESES_LONGO[Number(OFICIAL.periodo.fim.slice(5, 7)) - 1]} de ${OFICIAL.periodo.fim.slice(0, 4)}.`;
+    document.getElementById('agora-fonte').textContent = `${c.poucos ? 'Total' : 'Média'} dos últimos ${dias.length} dias completos (${dm(dias[0])} a ${dm(dias[dias.length - 1])}) contra o normal de ${nomes}. Fonte: NASA FIRMS, VIIRS NOAA-20 em quase tempo real, convertido para a régua do histórico${atual ? '; arquivo de ' + atual : ''}. Dado provisório; a série do calendário vai até ${MESES_LONGO[Number(OFICIAL.periodo.fim.slice(5, 7)) - 1]} de ${OFICIAL.periodo.fim.slice(0, 4)}.`;
   } catch (e) {
     if (meuPedido !== pedidoAgora) return;
-    document.getElementById('agora-valor').textContent = fmt(porDia(nm.mediana[chave]));
+    document.getElementById('agora-valor').textContent = fmtDia(porDia(nm.mediana[chave]));
+    tag.hidden = false;
     document.getElementById('agora-unidade').textContent = 'focos por dia num ' + nomeMes + ' típico';
     tag.textContent = 'esperado';
     tag.className = 'tag normal';
