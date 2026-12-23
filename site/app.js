@@ -1205,7 +1205,7 @@ async function metodologia() {
   caixa.innerHTML = `
     <h3>1. How the series is built</h3>
     <ol class="passos">
-      <li><strong>Download</strong>NASA FIRMS annual country files for Brazil: MODIS Collection 6.1 (Aqua and Terra, 2000 to 2025) and VIIRS 375 m (Suomi NPP 2012 to 2025, NOAA-20 2018 to 2025), clipped to a rectangle around Bahia. 2026 comes from the FIRMS area API, up to ${MESES_LONGO[Number(fim.slice(5, 7)) - 1]} ${fim.slice(0, 4)}.</li>
+      <li><strong>Download</strong>NASA FIRMS annual country files for Brazil: MODIS Collection 6.1 (Aqua and Terra, 2000 to 2025) and VIIRS 375 m (Suomi NPP 2012 to 2025, NOAA-20 2018 to 2025), clipped to a rectangle around Bahia. Data from 2026 on comes from the FIRMS area API, up to ${MESES_LONGO[Number(fim.slice(5, 7)) - 1]} ${fim.slice(0, 4)}.</li>
       <li><strong>Filter and count</strong>Vegetation fires only (type = 0), MODIS confidence 30 or more, VIIRS without low confidence. Hotspots are counted per month for each satellite, and per NASA POWER grid cell (about 55 x 68 km) so any area of interest can be added up.</li>
       <li><strong>Remove bad months</strong>Months with 3 or more days without data, or with degraded Aqua days (daily Aqua/Suomi NPP ratio below 0.25 times the monthly median), stay out of calibration and testing. Suomi NPP gaps are filled with NOAA-20 times ${OFICIAL.metodo.razao_snpp_noaa20.toLocaleString('en-US')}, the ratio measured when both were complete.</li>
       <li><strong>Learn one ratio per calendar month</strong>In the years both sensors flew together (February 2012 to December 2021, before the Aqua orbit drift), the ratio for each month of the year is total VIIRS divided by total MODIS Aqua. Aqua is the base because it crosses in the afternoon, close to VIIRS.<br><span class="formula">VIIRS-equivalent(month) = ratio(calendar month) × MODIS Aqua(month)</span></li>
@@ -1243,7 +1243,7 @@ async function metodologia() {
       <li>Before 2012 there is no VIIRS to check against, and the two MODIS disagree: those years are shown with a band.</li>
       <li>The ${num1(v.erro_mensal_wape_pct)}% error is for the whole of Bahia; in smaller areas it grows (2020 to 2023 test: ${num1(erroEscala('bloco_2x2'))}% for about 110 x 135 km, ${num1(erroEscala('celula'))}% for one grid cell).</li>
       <li>Only Bahia is processed in the app; the method was tested in ${rep.n_regioes - 1} other countries.</li>
-      <li>Recent months of 2026 are provisional near real time data.</li>
+      <li>The most recent months are provisional near real time data.</li>
     </ul>
 
     <h3>5. Reproduce it</h3>
@@ -1360,12 +1360,12 @@ function metodo() {
       <li>From 2022 on, the orbit of the Aqua satellite changed (it passes later), so the calibration only goes to 2021.</li>
       <li>The area is a rectangle, not the official border of Bahia. Only Bahia is processed in this version.</li>
       <li>Degraded days are only detected from 2012 on, when VIIRS exists to compare.</li>
-      <li>2026 runs to ${fimTexto}. The months that come from FIRMS near real time data are provisional: they do not carry the hotspot type (they may include industrial sources, less than 1% in Bahia) and will change when the standard processing is released.</li>
+      <li>The series runs to ${fimTexto}. The months that come from FIRMS near real time data are provisional: they do not carry the hotspot type (they may include industrial sources, less than 1% in Bahia) and will change when the standard processing is released.</li>
     </ul>`;
 }
 
 function rodape() {
-  document.getElementById('fonte').textContent = 'Source: NASA FIRMS (MODIS C6.1 Aqua; VIIRS 375 m Suomi NPP and NOAA-20), annual country files, standard processing; 2026 from the FIRMS area API. Weather and elevation: NASA POWER. Unit: VIIRS Suomi NPP 375 m equivalent hotspots.';
+  document.getElementById('fonte').textContent = 'Source: NASA FIRMS (MODIS C6.1 Aqua; VIIRS 375 m Suomi NPP and NOAA-20), annual country files, standard processing; 2026 on from the FIRMS area API. Weather and elevation: NASA POWER. Unit: VIIRS Suomi NPP 375 m equivalent hotspots.';
   document.getElementById('citacao').textContent = OFICIAL.citacao;
 }
 

@@ -1166,7 +1166,7 @@ async function metodologia() {
   caixa.innerHTML = `
     <h3>1. Como a série é montada</h3>
     <ol class="passos">
-      <li><strong>Baixar</strong>Arquivos anuais do NASA FIRMS para o Brasil: MODIS Coleção 6.1 (Aqua e Terra, 2000 a 2025) e VIIRS 375 m (Suomi NPP 2012 a 2025, NOAA-20 2018 a 2025), recortados num retângulo em volta da Bahia. 2026 vem da API de área do FIRMS, até ${MESES_LONGO[Number(fim.slice(5, 7)) - 1]} de ${fim.slice(0, 4)}.</li>
+      <li><strong>Baixar</strong>Arquivos anuais do NASA FIRMS para o Brasil: MODIS Coleção 6.1 (Aqua e Terra, 2000 a 2025) e VIIRS 375 m (Suomi NPP 2012 a 2025, NOAA-20 2018 a 2025), recortados num retângulo em volta da Bahia. De 2026 em diante os dados vêm da API de área do FIRMS, até ${MESES_LONGO[Number(fim.slice(5, 7)) - 1]} de ${fim.slice(0, 4)}.</li>
       <li><strong>Filtrar e contar</strong>Só fogo em vegetação (type = 0), MODIS com confiança 30 ou mais, VIIRS sem confiança baixa. Os focos são contados por mês para cada satélite, e por célula da grade NASA POWER (cerca de 55 x 68 km), para somar qualquer área de interesse.</li>
       <li><strong>Tirar os meses ruins</strong>Meses com 3 dias ou mais sem dado, ou com dias degradados do Aqua (razão diária Aqua/Suomi NPP abaixo de 0,25 vez a mediana do mês), ficam fora da calibração e do teste. As falhas do Suomi NPP são completadas com o NOAA-20 vezes ${OFICIAL.metodo.razao_snpp_noaa20.toLocaleString('pt-BR')}, razão medida quando os dois estavam completos.</li>
       <li><strong>Aprender uma taxa para cada mês do ano</strong>Nos anos em que os dois sensores funcionaram juntos (fevereiro de 2012 a dezembro de 2021, antes da deriva da órbita do Aqua), a taxa de cada mês do ano é o total do VIIRS dividido pelo total do MODIS Aqua. O Aqua é a base porque passa à tarde, perto do horário do VIIRS.<br><span class="formula">equivalente VIIRS(mês) = taxa(mês do ano) × MODIS Aqua(mês)</span></li>
@@ -1204,7 +1204,7 @@ async function metodologia() {
       <li>Antes de 2012 não há VIIRS para conferir, e os dois MODIS discordam: esses anos aparecem com faixa.</li>
       <li>Os ${num1(v.erro_mensal_wape_pct)}% de erro valem para a Bahia inteira; em áreas menores o erro cresce (teste de 2020 a 2023: ${num1(erroEscala('bloco_2x2'))}% em cerca de 110 x 135 km, ${num1(erroEscala('celula'))}% numa célula da grade).</li>
       <li>Só a Bahia está processada no site; o método foi testado em outros ${rep.n_regioes - 1} países.</li>
-      <li>Os meses recentes de 2026 são provisórios (quase tempo real).</li>
+      <li>Os meses mais recentes são provisórios (quase tempo real).</li>
     </ul>
 
     <h3>5. Como refazer</h3>
