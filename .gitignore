@@ -4,6 +4,7 @@
 !/.gitignore
 !/README.md
 !/vercel.json
+!/.github/
 !/api/
 !/site/
 !/Scripts/

@@ -14,6 +14,7 @@ from unittest import mock
 SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, SCRIPTS)
 import baixar_firms_2026 as baixar  # noqa: E402
+import conferir_atualizacao as conferir  # noqa: E402
 import estender_2026 as estender  # noqa: E402
 
 CAB = "latitude,longitude,acq_date,acq_time,confidence"
@@ -124,6 +125,17 @@ class Baixar(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             self.rodar(falha=True)
         self.assertEqual(open(os.path.join(self.saida, "VIIRS_NOAA20_NRT_2026-01-01.csv")).read(), "velho")
+
+
+class Conferir(unittest.TestCase):
+    def test_recusa_mudanca_suspeita(self):
+        def serie(**m):
+            return {"meses": [{"mes": k[1:].replace("_", "-"), "focos": v} for k, v in m.items()]}
+        velho = serie(m2025_12=100, m2026_10=1000)
+        self.assertEqual(conferir.problemas(velho, serie(m2025_12=100, m2026_10=1040, m2026_11=50)), [])
+        for ruim in (serie(m2025_12=100), serie(m2025_12=101, m2026_10=1000), serie(m2025_12=100, m2026_10=2000),
+                     serie(m2025_12=100, m2026_10=1000, m2026_11=0)):
+            self.assertEqual(len(conferir.problemas(velho, ruim)), 1)
 
 
 if __name__ == "__main__":

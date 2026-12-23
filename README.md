@@ -70,6 +70,7 @@ Scripts/
   gerar_json_site.py          builds the app data
   baixar_firms_2026.py        2026 on, from the FIRMS area API
   estender_2026.py            adds the complete months from 2026 on
+  conferir_atualizacao.py     stops the monthly update if the new series looks broken
   conferir_com_api.py         checks the downloaded files against the FIRMS API
   comparar_inpe.py            check against INPE
   processar_roi_ibama.py      detected and reported fires (IBAMA)
