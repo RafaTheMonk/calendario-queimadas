@@ -28,6 +28,8 @@ const fmt = (n) => (n === null || n === undefined) ? 'no data' : Math.round(n).t
 const fmtDia = (n) => (n < 10 ? n.toLocaleString('en-US', { maximumFractionDigits: 1 }) : fmt(n));
 const pct = (n) => (n > 0 ? '+' : '') + n.toLocaleString('en-US', { maximumFractionDigits: 1 }) + '%';
 const milhar = (v) => (v >= 1000 ? Math.round(v / 1000) + 'k' : v);
+// antes de 2012, as leituras do Aqua, do Terra e do modelo podem dar classes diferentes para o mesmo mês
+const textoClasse = (m) => (m.classe_depende_da_leitura ? 'class depends on the satellite reading' : rotuloClasse(m.classe));
 const css = (nome) => getComputedStyle(document.documentElement).getPropertyValue(nome).trim();
 
 let OFICIAL = null;     // série oficial da Bahia
@@ -185,17 +187,23 @@ function montarDadosArea(cels) {
     const c = String(s.mes_num).padStart(2, '0');
     s.anomalia_pct = Math.round(1000 * (s.focos - normal.mediana[c]) / normal.mediana[c]) / 10;
     s.classe = s.focos > normal.p75[c] ? 'acima do normal' : (s.focos < normal.p25[c] ? 'abaixo do normal' : 'normal');
+    if (s.faixa_inferior !== null) {
+      const classe = (v) => (v > normal.p75[c] ? 1 : (v < normal.p25[c] ? -1 : 0));
+      s.classe_depende_da_leitura = classe(s.faixa_inferior) !== classe(s.faixa_superior);
+    }
     s.posicao_no_mes = 1 + serie.filter((x) => x.mes_num === s.mes_num && x.focos > s.focos).length;
   });
   const anos = [...new Set(serie.map((s) => s.ano))];
+  // nos totais por ano, a faixa soma a margem de erro da conversão, como na série da Bahia
+  const margem = OFICIAL.metodo.validacao.incerteza.margem_total_anual_pct / 100;
   const totais = anos.map((ano) => {
     const ms = serie.filter((s) => s.ano === ano);
     const comFaixa = ms.some((s) => s.faixa_inferior !== null);
     const pico = ms.reduce((a, b) => (b.focos > a.focos ? b : a));
     return {
       ano, focos: ms.reduce((a, s) => a + s.focos, 0), meses: ms.length, mes_pico: pico.mes,
-      faixa_inferior: comFaixa ? ms.reduce((a, s) => a + (s.faixa_inferior !== null ? s.faixa_inferior : s.focos), 0) : null,
-      faixa_superior: comFaixa ? ms.reduce((a, s) => a + (s.faixa_superior !== null ? s.faixa_superior : s.focos), 0) : null,
+      faixa_inferior: comFaixa ? ms.reduce((a, s) => a + (s.faixa_inferior !== null ? s.faixa_inferior * (1 - margem) : s.focos), 0) : null,
+      faixa_superior: comFaixa ? ms.reduce((a, s) => a + (s.faixa_superior !== null ? s.faixa_superior * (1 + margem) : s.focos), 0) : null,
     };
   });
   const lats = cels.map((c) => c.lat);
@@ -477,6 +485,9 @@ async function agora() {
   }
 }
 
+// intervalo do erro escondendo um ano por vez
+const faixaErro = (val) => `${num1(val.incerteza.erro_wape_pct)}% (between ${Math.round(val.incerteza.erro_wape_ic95_pct[0])}% and ${Math.round(val.incerteza.erro_wape_ic95_pct[1])}%)`;
+
 function cartoes() {
   const meses = DADOS.meses;
   const ultimo = meses[meses.length - 1];
@@ -497,7 +508,7 @@ function cartoes() {
       <p class="detalhe"><span class="tag ${classeTag(ultimo.classe)}">${rotuloClasse(ultimo.classe)}</span> ${pct(ultimo.anomalia_pct)} vs the ${MESES_LONGO[ultimo.mes_num - 1]} median; #${ultimo.posicao_no_mes} of ${nMesmoMes} since 2003.</p>
     </article>`,
     `<article class="cartao">
-      <p class="rotulo">Year with the most fire</p>
+      <p class="rotulo">Year with the most hotspots</p>
       <p class="valor">${pico.ano}</p>
       <p class="detalhe">${fmt(pico.focos)} hotspots${pico.faixa_inferior ? ` (estimate, between ${fmt(pico.faixa_inferior)} and ${fmt(pico.faixa_superior)})` : ''}. Peak in ${MESES_LONGO[Number(pico.mes_pico.slice(5, 7)) - 1]}.</p>
     </article>`,
@@ -510,12 +521,12 @@ function cartoes() {
       ? `<article class="cartao">
       <p class="rotulo">Conversion accuracy</p>
       <p class="valor">${val.erro_mensal_wape_pct.toLocaleString('en-US')}%</p>
-      <p class="detalhe">monthly error in years the model never saw (2020 to 2023), with a total bias of ${pct(val.vies_pct)}.</p>
+      <p class="detalhe">of the hotspots, in years the model never saw (2020 to 2023). Hiding one year at a time gives ${faixaErro(val)}. A single month is off by about ${Math.round(val.incerteza.erro_mes_tipico_pct.media)}% on average, more when there is little fire.</p>
     </article>`
       : `<article class="cartao">
       <p class="rotulo">Accuracy at this scale</p>
       <p class="valor">${ea ? `about ${Math.round(ea.erro_mensal_wape_pct)}%` : 'lower'}</p>
-      <p class="detalhe">${ea ? `monthly error measured in 2020 to 2023 for ${TAMANHO_AREA[ea.escala]}` : 'smaller areas have larger errors'}; the best reference for the converted years before 2012. For the whole of Bahia the error is ${val.erro_mensal_wape_pct.toLocaleString('en-US')}%. From 2012 on the area uses measured VIIRS.</p>
+      <p class="detalhe">${ea ? `monthly error measured in 2020 to 2023 for ${TAMANHO_AREA[ea.escala]}` : 'smaller areas have larger errors'}. For the whole of Bahia the error is ${val.erro_mensal_wape_pct.toLocaleString('en-US')}% of the hotspots. From 2012 on the area uses measured VIIRS.</p>
     </article>`,
   ].join('');
 }
@@ -529,10 +540,10 @@ function tooltipMes(m) {
   } else {
     t += `${fmt(m.focos)} hotspots<br>`;
   }
-  t += `${pct(m.anomalia_pct)} vs the month median (${rotuloClasse(m.classe)})<br>`;
+  t += `${pct(m.anomalia_pct)} vs the month median (${textoClasse(m)})<br>`;
   const media = DADOS.normal_por_mes.media && DADOS.normal_por_mes.media[String(m.mes_num).padStart(2, '0')];
   if (media) t += `${pct(Math.round((m.focos - media) / media * 1000) / 10)} vs the mean of the years measured by VIIRS<br>`;
-  t += `#${m.posicao_no_mes} ${MESES_LONGO[m.mes_num - 1]} with the most fire since 2003<br>`;
+  if (m.faixa_inferior === null || m.faixa_inferior === undefined) t += `#${m.posicao_no_mes} ${MESES_LONGO[m.mes_num - 1]} with the most hotspots since 2003<br>`;
   t += `<span style="opacity:.75">source: ${rotuloOrigem(m.origem)}${m.qualidade === 'corrigido' ? ', corrected month' : ''}${m.qualidade === 'provisorio' ? ', provisional data (near real time)' : ''}</span>`;
   return t;
 }
@@ -626,7 +637,7 @@ function mesAoLongoDosAnos(numMes) {
   const chave = String(numMes).padStart(2, '0');
   const normal = DADOS.normal_por_mes;
   const ms = noPeriodo(DADOS.meses).filter((m) => m.mes_num === numMes);
-  const cor = (m) => (m.classe === 'acima do normal' ? css('--acima') : m.classe === 'abaixo do normal' ? css('--abaixo') : '#9ca3af');
+  const cor = (m) => (m.classe_depende_da_leitura ? '#9ca3af' : m.classe === 'acima do normal' ? css('--acima') : m.classe === 'abaixo do normal' ? css('--abaixo') : '#9ca3af');
   g.setOption({
     animation: false,
     grid: { left: 64, right: 16, top: 16, bottom: 32 },
@@ -682,7 +693,7 @@ function mudarPeriodo(ini, fim) {
 function baixarCsvArea() {
   const linhas = [['month', 'harmonized_hotspots', 'range_low', 'range_high', 'source', 'anomaly_pct_vs_median', 'class', 'rank_within_month']];
   noPeriodo(DADOS.meses).forEach((m) => linhas.push([
-    m.mes, m.focos, m.faixa_inferior ?? '', m.faixa_superior ?? '', rotuloOrigem(m.origem), m.anomalia_pct, rotuloClasse(m.classe), m.posicao_no_mes,
+    m.mes, m.focos, m.faixa_inferior ?? '', m.faixa_superior ?? '', rotuloOrigem(m.origem), m.anomalia_pct, textoClasse(m), m.faixa_inferior === null || m.faixa_inferior === undefined ? m.posicao_no_mes : '',
   ]));
   const texto = '\ufeff' + linhas.map((l) => l.map((c) => (/[,"\n]/.test(String(c)) ? `"${String(c).replace(/"/g, '""')}"` : c)).join(',')).join('\n');
   const nome = 'regua-de-fogo_' + nomeArea().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
@@ -906,7 +917,7 @@ function textosMetodos(d) {
     taxa_por_mes: {
       nome: 'One ratio for each calendar month', curto: 'Monthly ratio', tag: ['usado', 'used in the app'],
       como: `For each month of the year, how many hotspots VIIRS sees for each MODIS Aqua hotspot. In September (dry season) it is ${num1(taxa['09'])}; in January (rainy season), ${num1(taxa['01'])}. The old record is multiplied by the ratio of its month.`,
-      veredito: `Lowest error among the methods used alone, and it stayed close to ${num1(t1.um_ano_fora_erro_pct)}% when leaving each year out. It is 12 numbers anyone can check in a spreadsheet.`,
+      veredito: `It beats the single ratio in 10 of 12 years, and the error stayed close to ${num1(t1.um_ano_fora_erro_pct)}% when leaving each year out. It is 12 numbers anyone can check in a spreadsheet.`,
     },
     quadradinhos: {
       nome: 'Count places with fire instead of hotspots', curto: 'Grid cells *', tag: ['descartado', 'robustness check'],
@@ -1000,7 +1011,7 @@ async function comparacaoMetodos() {
   document.getElementById('metodos-conclusao').innerHTML = `
     <h3>Why the app uses the monthly ratio</h3>
     <ul>
-      <li><strong>Lowest error among the methods used alone:</strong> ${num1(t1.teste_erro_pct)}% on the test and ${num1(t1.um_ano_fora_erro_pct)}% leaving one year out at a time.</li>
+      <li><strong>Beats the single ratio in 10 of 12 years, and stays simple:</strong> ${num1(t1.teste_erro_pct)}% on the test and ${num1(t1.um_ano_fora_erro_pct)}% leaving one year out at a time.</li>
       <li><strong>It does not memorize:</strong> ${num1(t1.anos_que_viu_erro_pct)}% error in the years it saw and ${num1(t1.teste_erro_pct)}% in the years it did not. Quantile mapping went from ${num1(r.ranking.anos_que_viu_erro_pct)}% to ${num1(r.ranking.teste_erro_pct)}%.</li>
       <li><strong>Easy to check:</strong> 12 numbers, one per month, that anyone can redo in a spreadsheet.</li>
       <li><strong>It makes physical sense:</strong> the ratio rises in the rainy season, when fires are small and VIIRS sees more than MODIS.</li>
@@ -1108,10 +1119,10 @@ async function detectadosRelatados() {
   const [a0, a1] = d.anos_com_cobertura;
   const num2 = (n) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   document.getElementById('relatados-intro').innerHTML = `
-    <p><strong>Detected</strong> is a fire hotspot seen by the satellite. <strong>Reported</strong> is a fire that a brigade registered on the ground, with date, place, cause and burned area. Here we compare our series with the Fire Occurrence Records (ROI) of the IBAMA (Prevfogo) federal brigades in Bahia.</p>
+    <p><strong>Detected</strong> is a fire hotspot seen by the satellite. <strong>Reported</strong> is a fire that a brigade registered on the ground, with date, place, cause and burned area. Here we compare the VIIRS hotspots inside the state of Bahia with the Fire Occurrence Records (ROI) of the IBAMA (Prevfogo) federal brigades in Bahia.</p>
     <div class="metricas">
       <div><strong>${fmt(d.media_ocorrencias_por_ano)}</strong><span>reported fires per year (${a0} to ${a1})</span></div>
-      <div><strong>${fmt(d.media_focos_por_ano)}</strong><span>detected hotspots per year in the same period</span></div>
+      <div><strong>${fmt(d.media_focos_por_ano)}</strong><span>detected hotspots per year in the same period, inside the state</span></div>
       <div><strong>${fmt(d.focos_por_ocorrencia)}</strong><span>detected hotspots for each reported fire</span></div>
       <div><strong>${d.detectados_por_satelite} of ${fmt(d.total_ocorrencias)}</strong><span>records where the fire was found by satellite; the others came from patrols, phone calls and lookouts</span></div>
     </div>
@@ -1168,7 +1179,7 @@ async function detectadosRelatados() {
   document.getElementById('relatados-detalhe').innerHTML = `
     <h3>What the comparison shows</h3>
     <ul>
-      <li><strong>Only a fraction of the fire becomes a record.</strong> For each fire reported by the federal brigades, the satellite detected about ${fmt(d.focos_por_ocorrencia)} hotspots in Bahia. Even counting that one large fire produces many hotspots, most of the fire in the state does not appear in these records. To see the whole state, the satellite is the only continuous source.</li>
+      <li><strong>Only a fraction of the fire becomes a record.</strong> For each fire reported by the federal brigades, the satellite detected about ${fmt(d.focos_por_ocorrencia)} hotspots inside the state. Even counting that one large fire produces many hotspots, most of the fire in the state does not appear in these records. To see the whole state, the satellite is the only continuous source.</li>
       <li><strong>The fire season is similar.</strong> Reported fires peak in ${MESES_LONGO[d.mes_pico_relatados - 1]} and detected hotspots in ${MESES_LONGO[d.mes_pico_detectados - 1]}; both concentrate from July to October (correlation of ${num2(d.correlacao_sazonal)} between the two yearly curves).</li>
       <li><strong>Month to month, the numbers do not move together</strong> (correlation of ${num2(d.correlacao_mensal)}). Records depend on where brigades exist and how many teams were in the field, not on how much fire there was in the state.</li>
     </ul>
@@ -1235,7 +1246,7 @@ async function metodologia() {
     <ol class="passos">
       <li><strong>Download</strong>NASA FIRMS annual country files for Brazil: MODIS Collection 6.1 (Aqua and Terra, 2000 to 2025) and VIIRS 375 m (Suomi NPP 2012 to 2025, NOAA-20 2018 to 2025), clipped to a rectangle around Bahia. Data from 2026 on comes from the FIRMS area API, up to ${MESES_LONGO[Number(fim.slice(5, 7)) - 1]} ${fim.slice(0, 4)}.</li>
       <li><strong>Filter and count</strong>Vegetation fires only (type = 0), MODIS confidence 30 or more, VIIRS without low confidence. Hotspots are counted per month for each satellite, and per NASA POWER grid cell (about 55 x 68 km) so any area of interest can be added up.</li>
-      <li><strong>Remove bad months</strong>Months with 3 or more days without data, or with degraded Aqua days (daily Aqua/Suomi NPP ratio below 0.25 times the monthly median), stay out of calibration and testing. Suomi NPP gaps are filled with NOAA-20 times ${OFICIAL.metodo.razao_snpp_noaa20.toLocaleString('en-US')}, the ratio measured when both were complete.</li>
+      <li><strong>Remove bad months</strong>Months with 3 or more days without data, or with degraded Aqua days (daily Aqua/Suomi NPP ratio below 0.25 times the monthly median), stay out of calibration and testing. Suomi NPP gaps, and every month since it stopped in November 2026, use NOAA-20 times ${OFICIAL.metodo.razao_snpp_noaa20_por_mes['09'].toLocaleString('en-US')} in September and October and ${OFICIAL.metodo.razao_snpp_noaa20_por_mes['01'].toLocaleString('en-US')} in the other months, the ratios measured when both were complete.</li>
       <li><strong>Learn one ratio per calendar month</strong>In the years both sensors flew together (February 2012 to December 2021, before the Aqua orbit drift), the ratio for each month of the year is total VIIRS divided by total MODIS Aqua. Aqua is the base because it crosses in the afternoon, close to VIIRS.<br><span class="formula">VIIRS-equivalent(month) = ratio(calendar month) × MODIS Aqua(month)</span></li>
       <li><strong>Build the series</strong>2003 to January 2012: MODIS Aqua converted with the ratio of its month. From February 2012: real VIIRS counts. Before 2012, a band between three readings (Aqua ratio, Terra ratio and the factor model), because the two MODIS satellites disagree.</li>
       <li><strong>Compare with the normal</strong>For each calendar month, the median, the mean and the 25th to 75th percentile range of the years measured by VIIRS (2012 to 2025). A month above the 75th percentile is above normal; below the 25th, below normal.</li>
@@ -1253,7 +1264,7 @@ async function metodologia() {
       ${card('Data completeness', 'Are there holes in the satellite record?', `<strong>&gt;99%</strong>of days with data: ${COMPLETUDE.map(([n, p]) => `${n} ${p}%`).join(', ')}. Months with gaps are flagged.`, true, null)}
       ${card('Other regions', 'Does the method only work in Bahia?', `<strong>${outrosGanham} of ${outros.length}</strong>other countries where the monthly ratio beats a single ratio on unseen years (${outrosUmAnoFora} of ${outros.length} leaving one year out). Struggles with little fire (Portugal) and record years (Canada 2023).`, false, null)}
       ${card('Factor model (mentors\' weights)', 'Do weather and fire factors improve the conversion?', `<strong>${num1(METODOS.metodos.formula_pesos.teste_erro_pct)}%</strong>error, no better than the monthly ratio, but it explains why the ratio changes (night-time share, humidity) and its 95% band covered ${f.cobertura_faixa_95.replace(' de ', ' of ')} test months.`, false, 'metodo')}
-      ${card('Detected vs reported', 'How does satellite detection compare with fires registered on the ground?', `<strong>${fmt(RELATADOS.focos_por_ocorrencia)}</strong>hotspots for each fire registered by IBAMA brigades; only ${RELATADOS.detectados_por_satelite} of ${fmt(RELATADOS.total_ocorrencias)} records were found by satellite.`, true, 'relatados')}
+      ${card('Detected vs reported', 'How does satellite detection compare with fires registered on the ground?', `<strong>${fmt(RELATADOS.focos_por_ocorrencia)}</strong>hotspots inside the state for each fire registered by IBAMA brigades; only ${RELATADOS.detectados_por_satelite} of ${fmt(RELATADOS.total_ocorrencias)} records were found by satellite.`, true, 'relatados')}
       ${card('Correlation is not proof', 'Is a high correlation enough to trust the method?', `<strong>${num3(METODOS.correlacao_ordem_dos_meses.aqua_sem_conversao)}</strong>raw Aqua already reaches this, with no conversion, because seasons rule the year. So we judge by error in hotspots, not correlation.`, false, null)}
     </div>
 
@@ -1264,11 +1275,11 @@ async function metodologia() {
       <thead><tr><th>Region</th><th>Monthly ratio</th><th>Single ratio</th><th>Leave one year out</th><th>Bias</th><th>2012 jump</th><th>Record year</th></tr></thead>
       <tbody>${regioes.map((r) => `<tr class="${r.regiao.startsWith('Bahia') ? 'destaque' : ''}"><td>${r.regiao}</td><td>${num1(r.teste_erro_pct)}%</td><td>${num1(r.teste_erro_taxa_unica_pct)}%</td><td>${num1(r.um_ano_fora_erro_pct)}%</td><td>${pct(r.teste_vies_pct)}</td><td>${num1(r.salto_sem_harmonizar_2011_2012)}x</td><td>${r.ano_com_mais_fogo}</td></tr>`).join('')}</tbody>
     </table></div>
-    <p class="nota">Error = monthly WAPE on 2020 to 2023 against real VIIRS. The record years match known events (Indonesia 2015, Chile 2017, Canada 2023, Bolivia 2024). Portugal has a median of about 100 VIIRS hotspots per month, too few for a stable monthly ratio; Canada's 2023 record was far outside the calibration years.</p>
+    <p class="nota">Error = monthly WAPE on 2020 to 2023 against real VIIRS. The record year does not test the conversion: in 9 of the 10 countries it is the same in raw Aqua data. Portugal has a median of about 100 VIIRS hotspots per month, too few for a stable monthly ratio; Canada's 2023 record was far outside the calibration years.</p>
 
     <h3>4. Uncertainty and limits</h3>
     <ul>
-      <li>Before 2012 there is no VIIRS to check against, and the two MODIS disagree: those years are shown with a band.</li>
+      <li>Before 2012 there is no VIIRS to check against, and the two MODIS disagree: those years are shown with a band, and the main number is at the high end of what is plausible.</li>
       <li>The ${num1(v.erro_mensal_wape_pct)}% error is for the whole of Bahia; in smaller areas it grows (2020 to 2023 test: ${num1(erroEscala('bloco_2x2'))}% for about 110 x 135 km, ${num1(erroEscala('celula'))}% for one grid cell).</li>
       <li>Only Bahia is processed in the app; the method was tested in ${rep.n_regioes - 1} other countries.</li>
       <li>The most recent months are provisional near real time data.</li>
@@ -1357,12 +1368,13 @@ function metodo() {
     <h3>How well it works</h3>
     <p>Ratios learned from February 2012 to December 2019 and tested on 2020 to 2023, years the model never saw (${v.erro_mensal_48_meses_pct ? '44 valid months, without the months with satellite failures' : 'valid months'}). After the test, the published ratios were refit with the same method on February 2012 to December 2021.</p>
     <div class="metricas">
-      <div><strong>${v.erro_mensal_wape_pct.toLocaleString('en-US')}%</strong><span>monthly error (WAPE), valid months</span></div>
+      <div><strong>${v.erro_mensal_wape_pct.toLocaleString('en-US')}%</strong><span>error in hotspots (monthly WAPE), valid months</span></div>
       ${v.erro_mensal_48_meses_pct ? `<div><strong>${v.erro_mensal_48_meses_pct.toLocaleString('en-US')}%</strong><span>monthly error counting all 48 months</span></div>` : ''}
       <div><strong>${pct(v.vies_pct)}</strong><span>total bias</span></div>
+      <div><strong>${Math.round(v.incerteza.erro_wape_ic95_pct[0])}% to ${Math.round(v.incerteza.erro_wape_ic95_pct[1])}%</strong><span>interval of the error, hiding one year at a time from 2012 to 2023</span></div>
       ${f ? `<div><strong>${f.cobertura_faixa_95.replace(' de ', ' of ')}</strong><span>test months inside the 95% band of the factor model</span></div>` : ''}
     </div>
-    <p class="nota">Error in the total of each test year, valid months: ${anual}.${v.acerto_tres_faixas_pct ? ` Accuracy when classifying the month as below, normal or above: ${v.acerto_tres_faixas_pct.toLocaleString('en-US')}%.` : ''}</p>
+    <p class="nota">The error is weighted by hotspots, so September and October count the most. A single month is off by ${num1(v.incerteza.erro_mes_tipico_pct.media)}% on average (up to about 20% in months with little fire), and the total of a year by ${num1(v.incerteza.erro_total_anual_medio_pct)}%, with a margin of ${num1(v.incerteza.margem_total_anual_pct)}%. Error in the total of each test year, valid months: ${anual}.${v.acerto_tres_faixas_pct ? ` Accuracy when classifying the month as below, normal or above: ${v.acerto_tres_faixas_pct.toLocaleString('en-US')}%.` : ''}</p>
     ${f ? `
     <h3>Why the relation between the satellites changes</h3>
     <p>A Poisson model per NASA POWER grid cell (about 55 x 68 km) and month, with weights for factors that only use data that existed before 2012 (MODIS and NASA POWER weather). It explains why the VIIRS/MODIS ratio changes and gives the 2003 to 2011 band.</p>
@@ -1380,16 +1392,20 @@ function metodo() {
     <p>The scripts recalibrate the rates for any country in the FIRMS archive. We ran the same test in 10 countries with very different fire regimes (Argentina, Australia, Bolivia, Canada, Chile, Indonesia, Mexico, Portugal, South Africa and the United States). On unseen years (2020 to 2023), the monthly ratio beat a single ratio in 8 of the 10 countries (plus Bahia) and in 9 of 10 when leaving one year out at a time. The error stayed between 6.7% and 10.6% in Mexico, South Africa, Australia, Argentina, Bolivia and the United States. It struggles where there is little fire (Portugal, a median of 99 VIIRS hotspots per month) and with record years outside the calibration (Canada 2023). The rates change a lot between regions (July: from 4.0 in Argentina to 14.5 in Canada), so they must be recalculated for each region, never copied.</p>
     <h3>Limitations</h3>
     <ul>
-      <li>The main number is the monthly ratio, which had the lowest error among the simple methods on the test. The blend with the factor model erred a little less, but the difference may be chance. The factor model explains the variation and helps give the 2003 to 2011 band.</li>
-      <li>From 2003 to 2011 the main number is the Aqua reading, almost always at the top of the band; the Terra reading gives less fire. Records and rankings from that period depend on this choice.</li>
-      <li>From 2003 to 2011 there is no VIIRS to check against: the values for that period are estimates, so they come with a band.</li>
+      <li>The main number is the monthly ratio, chosen because it is simple and beats the single ratio in 10 of 12 years. It is not the best possible: blends with the factor model or with the Terra reading erred a little less.</li>
+      <li>From 2003 to 2011 the main number is the Aqua reading, at the high end of what is plausible. Only 2007 as the year with the most hotspots holds in every reading. The order of the other years, the rank of each month and the monthly record (September 2007 and October 2005 are practically tied) depend on the reading.</li>
+      <li>Before 2012 the class of a month (above, normal or below) also depends on the reading in 59 of 109 months for the whole of Bahia; the calendar says so when you open the month.</li>
+      <li>From 2003 to 2011 there is no VIIRS to check against. In the yearly totals, the band adds the difference between readings and the ${num1(v.incerteza.margem_total_anual_pct)}% margin of the conversion; in the months, it is only the difference between readings. Neither is a confidence interval. The margin is the one for the whole of Bahia: in smaller areas the error is larger than it.</li>
       <li>The normal for each month (median and the range between the 25th and 75th percentiles) uses the years measured by VIIRS, 2012 to 2025.</li>
-      <li>The ${v.erro_mensal_wape_pct.toLocaleString('en-US')}% error is for the whole of Bahia. In smaller areas the error grows: in the 2020 to 2023 test it was ${num1(erroEscala('bloco_2x2'))}% for about 110 x 135 km and ${num1(erroEscala('celula'))}% for one grid cell. Before 2012 there is no VIIRS to measure it; the 2020 to 2023 error is the best reference.</li>
+      <li>The ${v.erro_mensal_wape_pct.toLocaleString('en-US')}% error is for the whole of Bahia. In smaller areas the error grows: in the 2020 to 2023 test it was ${num1(erroEscala('bloco_2x2'))}% for about 110 x 135 km and ${num1(erroEscala('celula'))}% for one grid cell. Before 2012 there is no VIIRS to measure it: the best reference is about 8%, the error of the test without the rule for degraded days, which depends on VIIRS.</li>
       ${limitesExtras(me, v)}
       <li>From 2022 on, the orbit of the Aqua satellite changed (it passes later), so the calibration only goes to 2021.</li>
-      <li>The area is a rectangle, not the official border of Bahia. Only Bahia is processed in this version.</li>
+      <li>The area is a rectangle, not the official border of Bahia: about half of the hotspots are in neighboring states.</li>
+      <li>A hotspot is not a fire nor a burned area: the same fire can produce several hotspots, and more in September than in January.</li>
+      <li>Since November 2, 2026 the series comes only from converted NOAA-20: the typical error of a month is about 4%, up to 19% in the worst month measured.</li>
+      <li>Only Bahia is processed in this version.</li>
       <li>Degraded days are only detected from 2012 on, when VIIRS exists to compare.</li>
-      <li>The series runs to ${fimTexto}. The months that come from FIRMS near real time data are provisional: they do not carry the hotspot type (they may include industrial sources, less than 1% in Bahia) and will change when the standard processing is released.</li>
+      <li>The series runs to ${fimTexto}. The months that come from FIRMS near real time data are provisional: they do not carry the hotspot type (they may include industrial sources, about 1% over the year and 2% to 4% from December to June) and will change when the standard processing is released.</li>
     </ul>`;
 }
 

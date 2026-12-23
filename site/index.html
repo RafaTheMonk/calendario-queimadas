@@ -111,7 +111,7 @@
         <li class="passo-historia">
           <span class="passo-num" aria-hidden="true">4</span>
           <h3>Why trust it</h3>
-          <p>Learning only from 2012 to 2019, the monthly error on 2020 to 2023 is <strong>7.2%</strong>. Against INPE, the 2012 jump disappears: the ratio between the two series changes only <strong>11%</strong> across 2012, against a 6.2-fold jump without the conversion.</p>
+          <p>Learning only from 2012 to 2019, the conversion missed <strong>7.2%</strong> of the hotspots of 2020 to 2023, years it never saw. Hiding one year at a time, from 2012 to 2023, the error stays between <strong>6% and 9%</strong>. Before 2012 there is no VIIRS to check, so those years come with a band.</p>
           <button type="button" class="link-passo" data-janela="metodologia">Methodology and tests →</button>
         </li>
       </ol>
@@ -152,7 +152,7 @@
         </button>
         <button type="button" class="bloco-abrir" data-janela="top">
           <span class="bloco-icone" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3c.5 2.6-.8 4.2-2 5.6S7.5 11.4 7.5 13.5a4.5 4.5 0 0 0 9 0c0-1.6-.8-2.9-1.6-3.9-.3 1.1-.8 1.9-1.7 2.3.3-2.9-.3-6.1-1.2-8.9z"/></svg></span>
-          <span class="bloco-titulo">Top 10 fire months</span>
+          <span class="bloco-titulo">Top 10 hotspot months</span>
           <span class="bloco-texto">The ranking of the strongest months in the series.</span>
         </button>
         <button type="button" class="bloco-abrir" data-janela="metodo">
@@ -307,11 +307,12 @@
 
   <dialog class="janela" id="janela-top" aria-labelledby="t-top">
     <div class="janela-topo">
-      <h2 id="t-top">Top 10 fire months · <span class="nome-area">Bahia</span></h2>
+      <h2 id="t-top">Top 10 hotspot months · <span class="nome-area">Bahia</span></h2>
       <button class="fechar" type="button" aria-label="Close">×</button>
     </div>
     <div class="janela-corpo">
       <ol id="lista-top" class="lista-top"></ol>
+      <p class="nota">Months before 2012 are estimates from the Aqua reading. With the Terra reading, the order and part of the list change.</p>
     </div>
   </dialog>
 

@@ -22,6 +22,8 @@ const fmt = (n) => (n === null || n === undefined) ? 'sem dado' : Math.round(n).
 // valor por dia: com uma casa decimal quando é pequeno, para não virar 0
 const fmtDia = (n) => (n < 10 ? n.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) : fmt(n));
 const pct = (n) => (n > 0 ? '+' : '') + n.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%';
+// antes de 2012, as leituras do Aqua, do Terra e do modelo podem dar classes diferentes para o mesmo mês
+const textoClasse = (m) => (m.classe_depende_da_leitura ? 'a classe depende da leitura do satélite' : m.classe);
 const css = (nome) => getComputedStyle(document.documentElement).getPropertyValue(nome).trim();
 
 let OFICIAL = null;     // série oficial da Bahia
@@ -159,17 +161,23 @@ function montarDadosArea(cels) {
     const c = String(s.mes_num).padStart(2, '0');
     s.anomalia_pct = Math.round(1000 * (s.focos - normal.mediana[c]) / normal.mediana[c]) / 10;
     s.classe = s.focos > normal.p75[c] ? 'acima do normal' : (s.focos < normal.p25[c] ? 'abaixo do normal' : 'normal');
+    if (s.faixa_inferior !== null) {
+      const classe = (v) => (v > normal.p75[c] ? 1 : (v < normal.p25[c] ? -1 : 0));
+      s.classe_depende_da_leitura = classe(s.faixa_inferior) !== classe(s.faixa_superior);
+    }
     s.posicao_no_mes = 1 + serie.filter((x) => x.mes_num === s.mes_num && x.focos > s.focos).length;
   });
   const anos = [...new Set(serie.map((s) => s.ano))];
+  // nos totais por ano, a faixa soma a margem de erro da conversão, como na série da Bahia
+  const margem = OFICIAL.metodo.validacao.incerteza.margem_total_anual_pct / 100;
   const totais = anos.map((ano) => {
     const ms = serie.filter((s) => s.ano === ano);
     const comFaixa = ms.some((s) => s.faixa_inferior !== null);
     const pico = ms.reduce((a, b) => (b.focos > a.focos ? b : a));
     return {
       ano, focos: ms.reduce((a, s) => a + s.focos, 0), meses: ms.length, mes_pico: pico.mes,
-      faixa_inferior: comFaixa ? ms.reduce((a, s) => a + (s.faixa_inferior !== null ? s.faixa_inferior : s.focos), 0) : null,
-      faixa_superior: comFaixa ? ms.reduce((a, s) => a + (s.faixa_superior !== null ? s.faixa_superior : s.focos), 0) : null,
+      faixa_inferior: comFaixa ? ms.reduce((a, s) => a + (s.faixa_inferior !== null ? s.faixa_inferior * (1 - margem) : s.focos), 0) : null,
+      faixa_superior: comFaixa ? ms.reduce((a, s) => a + (s.faixa_superior !== null ? s.faixa_superior * (1 + margem) : s.focos), 0) : null,
     };
   });
   const lats = cels.map((c) => c.lat);
@@ -451,6 +459,9 @@ async function agora() {
   }
 }
 
+// intervalo do erro escondendo um ano por vez
+const faixaErro = (val) => `${num1(val.incerteza.erro_wape_pct)}% (entre ${Math.round(val.incerteza.erro_wape_ic95_pct[0])}% e ${Math.round(val.incerteza.erro_wape_ic95_pct[1])}%)`;
+
 function cartoes() {
   const meses = DADOS.meses;
   const ultimo = meses[meses.length - 1];
@@ -471,7 +482,7 @@ function cartoes() {
       <p class="detalhe"><span class="tag ${classeTag(ultimo.classe)}">${ultimo.classe}</span> ${pct(ultimo.anomalia_pct)} da mediana de ${MESES_LONGO[ultimo.mes_num - 1]}; ${ultimo.posicao_no_mes}º de ${nMesmoMes} desde 2003.</p>
     </article>`,
     `<article class="cartao">
-      <p class="rotulo">Ano com mais fogo</p>
+      <p class="rotulo">Ano com mais focos</p>
       <p class="valor">${pico.ano}</p>
       <p class="detalhe">${fmt(pico.focos)} focos${pico.faixa_inferior ? ` (estimativa, entre ${fmt(pico.faixa_inferior)} e ${fmt(pico.faixa_superior)})` : ''}. Pico em ${MESES_LONGO[Number(pico.mes_pico.slice(5, 7)) - 1]}.</p>
     </article>`,
@@ -484,12 +495,12 @@ function cartoes() {
       ? `<article class="cartao">
       <p class="rotulo">Precisão da conversão</p>
       <p class="valor">${val.erro_mensal_wape_pct.toLocaleString('pt-BR')}%</p>
-      <p class="detalhe">de erro por mês em anos que o modelo não viu (2020 a 2023), com desvio de ${pct(val.vies_pct)} no total.</p>
+      <p class="detalhe">dos focos, em anos que o modelo não viu (2020 a 2023). Escondendo um ano por vez, dá ${faixaErro(val)}. Um mês sozinho erra em média uns ${Math.round(val.incerteza.erro_mes_tipico_pct.media)}%, e mais quando há pouco fogo.</p>
     </article>`
       : `<article class="cartao">
       <p class="rotulo">Precisão nesta escala</p>
       <p class="valor">${ea ? `cerca de ${Math.round(ea.erro_mensal_wape_pct)}%` : 'menor'}</p>
-      <p class="detalhe">${ea ? `de erro por mês medido em 2020 a 2023 em ${TAMANHO_AREA[ea.escala]}` : 'áreas menores têm erro maior'}; é a melhor referência para os anos convertidos antes de 2012. Na Bahia inteira o erro é de ${val.erro_mensal_wape_pct.toLocaleString('pt-BR')}%. De 2012 em diante a área usa o VIIRS medido.</p>
+      <p class="detalhe">${ea ? `de erro por mês medido em 2020 a 2023 em ${TAMANHO_AREA[ea.escala]}` : 'áreas menores têm erro maior'}. Na Bahia inteira o erro é de ${val.erro_mensal_wape_pct.toLocaleString('pt-BR')}% dos focos. De 2012 em diante a área usa o VIIRS medido.</p>
     </article>`,
   ].join('');
 }
@@ -503,10 +514,10 @@ function tooltipMes(m) {
   } else {
     t += `${fmt(m.focos)} focos<br>`;
   }
-  t += `${pct(m.anomalia_pct)} da mediana do mês (${m.classe})<br>`;
+  t += `${pct(m.anomalia_pct)} da mediana do mês (${textoClasse(m)})<br>`;
   const media = DADOS.normal_por_mes.media && DADOS.normal_por_mes.media[String(m.mes_num).padStart(2, '0')];
   if (media) t += `${pct(Math.round((m.focos - media) / media * 1000) / 10)} da média dos anos medidos pelo VIIRS<br>`;
-  t += `${m.posicao_no_mes}º ${MESES_LONGO[m.mes_num - 1]} com mais fogo desde 2003<br>`;
+  if (m.faixa_inferior === null || m.faixa_inferior === undefined) t += `${m.posicao_no_mes}º ${MESES_LONGO[m.mes_num - 1]} com mais focos desde 2003<br>`;
   t += `<span style="opacity:.75">origem: ${m.origem}${m.qualidade === 'corrigido' ? ', mês corrigido' : ''}${m.qualidade === 'provisorio' ? ', dado provisório (quase tempo real)' : ''}</span>`;
   return t;
 }
@@ -600,7 +611,7 @@ function mesAoLongoDosAnos(numMes) {
   const chave = String(numMes).padStart(2, '0');
   const normal = DADOS.normal_por_mes;
   const ms = noPeriodo(DADOS.meses).filter((m) => m.mes_num === numMes);
-  const cor = (m) => (m.classe === 'acima do normal' ? css('--acima') : m.classe === 'abaixo do normal' ? css('--abaixo') : '#9ca3af');
+  const cor = (m) => (m.classe_depende_da_leitura ? '#9ca3af' : m.classe === 'acima do normal' ? css('--acima') : m.classe === 'abaixo do normal' ? css('--abaixo') : '#9ca3af');
   g.setOption({
     animation: false,
     grid: { left: 64, right: 16, top: 16, bottom: 32 },
@@ -656,7 +667,7 @@ function mudarPeriodo(ini, fim) {
 function baixarCsvArea() {
   const linhas = [['mes', 'focos_harmonizados', 'faixa_inferior', 'faixa_superior', 'origem', 'anomalia_pct_vs_mediana', 'classe', 'posicao_no_mes']];
   noPeriodo(DADOS.meses).forEach((m) => linhas.push([
-    m.mes, m.focos, m.faixa_inferior ?? '', m.faixa_superior ?? '', m.origem, String(m.anomalia_pct).replace('.', ','), m.classe, m.posicao_no_mes,
+    m.mes, m.focos, m.faixa_inferior ?? '', m.faixa_superior ?? '', m.origem, String(m.anomalia_pct).replace('.', ','), textoClasse(m), m.faixa_inferior === null || m.faixa_inferior === undefined ? m.posicao_no_mes : '',
   ]));
   const texto = '\ufeff' + linhas.map((l) => l.map((c) => (/[;"\n]/.test(String(c)) ? `"${String(c).replace(/"/g, '""')}"` : c)).join(';')).join('\n');
   const nome = 'regua-de-fogo_' + nomeArea().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
@@ -874,7 +885,7 @@ function textosMetodos(d) {
     taxa_por_mes: {
       nome: 'Uma taxa para cada mês do ano', curto: 'Taxa por mês', tag: ['usado', 'usado no site'],
       como: `Para cada mês do ano, quantos focos o VIIRS vê para cada foco do MODIS Aqua. Em setembro, na seca, são ${num1(taxa['09'])}; em janeiro, na chuva, ${num1(taxa['01'])}. O dado antigo é multiplicado pela taxa do seu mês.`,
-      veredito: `Menor erro entre os métodos usados sozinhos, e continuou perto de ${num1(t1.um_ano_fora_erro_pct)}% escondendo cada ano. São 12 números que qualquer pessoa confere numa planilha.`,
+      veredito: `Ganha da taxa única em 10 de 12 anos, e o erro continuou perto de ${num1(t1.um_ano_fora_erro_pct)}% escondendo cada ano. São 12 números que qualquer pessoa confere numa planilha.`,
     },
     quadradinhos: {
       nome: 'Contar lugares com fogo em vez de focos', curto: 'Quadradinhos *', tag: ['descartado', 'teste de robustez'],
@@ -968,7 +979,7 @@ async function comparacaoMetodos() {
   document.getElementById('metodos-conclusao').innerHTML = `
     <h3>Por que o site usa a taxa por mês</h3>
     <ul>
-      <li><strong>Menor erro entre os métodos usados sozinhos:</strong> ${num1(t1.teste_erro_pct)}% no teste e ${num1(t1.um_ano_fora_erro_pct)}% escondendo um ano de cada vez.</li>
+      <li><strong>Ganha da taxa única em 10 de 12 anos e é simples:</strong> ${num1(t1.teste_erro_pct)}% no teste e ${num1(t1.um_ano_fora_erro_pct)}% escondendo um ano de cada vez.</li>
       <li><strong>Não decora:</strong> erra ${num1(t1.anos_que_viu_erro_pct)}% nos anos que viu e ${num1(t1.teste_erro_pct)}% nos que não viu. A posição no ranking ia de ${num1(r.ranking.anos_que_viu_erro_pct)}% para ${num1(r.ranking.teste_erro_pct)}%.</li>
       <li><strong>Simples de conferir:</strong> 12 números, um por mês, que qualquer pessoa refaz numa planilha.</li>
       <li><strong>Faz sentido físico:</strong> a taxa sobe na chuva, quando o fogo é pequeno e o VIIRS enxerga mais do que o MODIS.</li>
@@ -1076,10 +1087,10 @@ async function detectadosRelatados() {
   const [a0, a1] = d.anos_com_cobertura;
   const num2 = (n) => n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   document.getElementById('relatados-intro').innerHTML = `
-    <p><strong>Detectado</strong> é o foco de calor que o satélite vê. <strong>Relatado</strong> é o incêndio que uma brigada registrou em solo, com data, local, causa e área queimada. Aqui comparamos a nossa série com os Registros de Ocorrência de Incêndio (ROI) das brigadas do IBAMA (Prevfogo) na Bahia.</p>
+    <p><strong>Detectado</strong> é o foco de calor que o satélite vê. <strong>Relatado</strong> é o incêndio que uma brigada registrou em solo, com data, local, causa e área queimada. Aqui comparamos os focos do VIIRS dentro do estado da Bahia com os Registros de Ocorrência de Incêndio (ROI) das brigadas do IBAMA (Prevfogo) na Bahia.</p>
     <div class="metricas">
       <div><strong>${fmt(d.media_ocorrencias_por_ano)}</strong><span>incêndios relatados por ano (${a0} a ${a1})</span></div>
-      <div><strong>${fmt(d.media_focos_por_ano)}</strong><span>focos detectados por ano no mesmo período</span></div>
+      <div><strong>${fmt(d.media_focos_por_ano)}</strong><span>focos detectados por ano no mesmo período, dentro do estado</span></div>
       <div><strong>${fmt(d.focos_por_ocorrencia)}</strong><span>focos detectados para cada incêndio relatado</span></div>
       <div><strong>${d.detectados_por_satelite} de ${fmt(d.total_ocorrencias)}</strong><span>registros em que o fogo foi achado por satélite; os outros vieram de ronda, telefone e observação</span></div>
     </div>
@@ -1126,7 +1137,7 @@ async function detectadosRelatados() {
   document.getElementById('relatados-detalhe').innerHTML = `
     <h3>O que a comparação mostra</h3>
     <ul>
-      <li><strong>Só uma fração do fogo vira registro.</strong> Para cada incêndio relatado pelas brigadas federais, o satélite detectou cerca de ${fmt(d.focos_por_ocorrencia)} focos na Bahia. Mesmo contando que um incêndio grande gera muitos focos, a maior parte do fogo do estado não aparece nesses registros. Para ver o estado inteiro, o satélite é a única fonte contínua.</li>
+      <li><strong>Só uma fração do fogo vira registro.</strong> Para cada incêndio relatado pelas brigadas federais, o satélite detectou cerca de ${fmt(d.focos_por_ocorrencia)} focos dentro do estado. Mesmo contando que um incêndio grande gera muitos focos, a maior parte do fogo do estado não aparece nesses registros. Para ver o estado inteiro, o satélite é a única fonte contínua.</li>
       <li><strong>A época do fogo é parecida.</strong> Os relatados têm pico em ${MESES_LONGO[d.mes_pico_relatados - 1]} e os detectados em ${MESES_LONGO[d.mes_pico_detectados - 1]}; os dois se concentram de julho a outubro (correlação de ${num2(d.correlacao_sazonal)} entre as duas curvas do ano).</li>
       <li><strong>Mês a mês, os números não andam juntos</strong> (correlação de ${num2(d.correlacao_mensal)}). Os registros dependem de onde há brigada e de quantas equipes estavam em campo, não de quanto fogo houve no estado.</li>
     </ul>
@@ -1196,7 +1207,7 @@ async function metodologia() {
     <ol class="passos">
       <li><strong>Baixar</strong>Arquivos anuais do NASA FIRMS para o Brasil: MODIS Coleção 6.1 (Aqua e Terra, 2000 a 2025) e VIIRS 375 m (Suomi NPP 2012 a 2025, NOAA-20 2018 a 2025), recortados num retângulo em volta da Bahia. De 2026 em diante os dados vêm da API de área do FIRMS, até ${MESES_LONGO[Number(fim.slice(5, 7)) - 1]} de ${fim.slice(0, 4)}.</li>
       <li><strong>Filtrar e contar</strong>Só fogo em vegetação (type = 0), MODIS com confiança 30 ou mais, VIIRS sem confiança baixa. Os focos são contados por mês para cada satélite, e por célula da grade NASA POWER (cerca de 55 x 68 km), para somar qualquer área de interesse.</li>
-      <li><strong>Tirar os meses ruins</strong>Meses com 3 dias ou mais sem dado, ou com dias degradados do Aqua (razão diária Aqua/Suomi NPP abaixo de 0,25 vez a mediana do mês), ficam fora da calibração e do teste. As falhas do Suomi NPP são completadas com o NOAA-20 vezes ${OFICIAL.metodo.razao_snpp_noaa20.toLocaleString('pt-BR')}, razão medida quando os dois estavam completos.</li>
+      <li><strong>Tirar os meses ruins</strong>Meses com 3 dias ou mais sem dado, ou com dias degradados do Aqua (razão diária Aqua/Suomi NPP abaixo de 0,25 vez a mediana do mês), ficam fora da calibração e do teste. As falhas do Suomi NPP, e todos os meses desde que ele parou em novembro de 2026, usam o NOAA-20 vezes ${OFICIAL.metodo.razao_snpp_noaa20_por_mes['09'].toLocaleString('pt-BR')} em setembro e outubro e ${OFICIAL.metodo.razao_snpp_noaa20_por_mes['01'].toLocaleString('pt-BR')} nos outros meses, razões medidas quando os dois estavam completos.</li>
       <li><strong>Aprender uma taxa para cada mês do ano</strong>Nos anos em que os dois sensores funcionaram juntos (fevereiro de 2012 a dezembro de 2021, antes da deriva da órbita do Aqua), a taxa de cada mês do ano é o total do VIIRS dividido pelo total do MODIS Aqua. O Aqua é a base porque passa à tarde, perto do horário do VIIRS.<br><span class="formula">equivalente VIIRS(mês) = taxa(mês do ano) × MODIS Aqua(mês)</span></li>
       <li><strong>Montar a série</strong>2003 a janeiro de 2012: MODIS Aqua convertido com a taxa do seu mês. De fevereiro de 2012 em diante: VIIRS medido. Antes de 2012, uma faixa entre três leituras (taxa pelo Aqua, taxa pelo Terra e modelo com fatores), porque os dois MODIS discordam.</li>
       <li><strong>Comparar com o normal</strong>Para cada mês do ano, a mediana, a média e a faixa entre os percentis 25 e 75 dos anos medidos pelo VIIRS (2012 a 2025). Mês acima do percentil 75 está acima do normal; abaixo do 25, abaixo do normal.</li>
@@ -1214,7 +1225,7 @@ async function metodologia() {
       ${card('Completude dos dados', 'Há buracos no registro dos satélites?', `<strong>&gt;99%</strong>dos dias com dado: ${COMPLETUDE.map(([n, p]) => `${n} ${p.toLocaleString('pt-BR')}%`).join(', ')}. Meses com falha são sinalizados.`, true, null)}
       ${card('Outras regiões', 'O método só funciona na Bahia?', `<strong>${outrosGanham} de ${outros.length}</strong>outros países em que a taxa por mês ganha da taxa única em anos não vistos (${outrosUmAnoFora} de ${outros.length} escondendo um ano de cada vez). Sofre com pouco fogo (Portugal) e com anos recordes (Canadá 2023).`, false, null)}
       ${card('Modelo com fatores (pesos da mentoria)', 'Fatores de clima e de fogo melhoram a conversão?', `<strong>${num1(METODOS.metodos.formula_pesos.teste_erro_pct)}%</strong>de erro, não melhor que a taxa por mês, mas explica por que a taxa muda (focos noturnos, umidade) e a faixa de 95% cobriu ${f.cobertura_faixa_95} meses de teste.`, false, 'metodo')}
-      ${card('Detectados x relatados', 'Como a detecção por satélite se compara aos incêndios registrados em solo?', `<strong>${fmt(RELATADOS.focos_por_ocorrencia)}</strong>focos para cada incêndio registrado pelas brigadas do IBAMA; só ${RELATADOS.detectados_por_satelite} de ${fmt(RELATADOS.total_ocorrencias)} registros foram achados por satélite.`, true, 'relatados')}
+      ${card('Detectados x relatados', 'Como a detecção por satélite se compara aos incêndios registrados em solo?', `<strong>${fmt(RELATADOS.focos_por_ocorrencia)}</strong>focos dentro do estado para cada incêndio registrado pelas brigadas do IBAMA; só ${RELATADOS.detectados_por_satelite} de ${fmt(RELATADOS.total_ocorrencias)} registros foram achados por satélite.`, true, 'relatados')}
       ${card('Correlação não é prova', 'Uma correlação alta basta para confiar no método?', `<strong>${num3(METODOS.correlacao_ordem_dos_meses.aqua_sem_conversao)}</strong>o Aqua cru já chega a isso, sem conversão nenhuma, porque as estações mandam no ano. Por isso medimos pelo erro em focos, não pela correlação.`, false, null)}
     </div>
 
@@ -1225,11 +1236,11 @@ async function metodologia() {
       <thead><tr><th>Região</th><th>Taxa por mês</th><th>Taxa única</th><th>Escondendo cada ano</th><th>Desvio</th><th>Salto de 2012</th><th>Ano recorde</th></tr></thead>
       <tbody>${regioes.map((r) => `<tr class="${r.regiao.startsWith('Bahia') ? 'destaque' : ''}"><td>${nome(r)}</td><td>${num1(r.teste_erro_pct)}%</td><td>${num1(r.teste_erro_taxa_unica_pct)}%</td><td>${num1(r.um_ano_fora_erro_pct)}%</td><td>${pct(r.teste_vies_pct)}</td><td>${num1(r.salto_sem_harmonizar_2011_2012)}x</td><td>${r.ano_com_mais_fogo}</td></tr>`).join('')}</tbody>
     </table></div>
-    <p class="nota">Erro = WAPE mensal em 2020 a 2023 contra o VIIRS medido. Os anos recordes batem com eventos conhecidos (Indonésia 2015, Chile 2017, Canadá 2023, Bolívia 2024). Portugal tem mediana de cerca de 100 focos VIIRS por mês, pouco para uma taxa por mês estável; o recorde do Canadá em 2023 ficou muito fora dos anos de calibração.</p>
+    <p class="nota">Erro = WAPE mensal em 2020 a 2023 contra o VIIRS medido. O ano recorde não testa a conversão: em 9 dos 10 países ele é o mesmo no Aqua cru. Portugal tem mediana de cerca de 100 focos VIIRS por mês, pouco para uma taxa por mês estável; o recorde do Canadá em 2023 ficou muito fora dos anos de calibração.</p>
 
     <h3>4. Incerteza e limites</h3>
     <ul>
-      <li>Antes de 2012 não há VIIRS para conferir, e os dois MODIS discordam: esses anos aparecem com faixa.</li>
+      <li>Antes de 2012 não há VIIRS para conferir, e os dois MODIS discordam: esses anos aparecem com faixa, e o número principal fica no alto do plausível.</li>
       <li>Os ${num1(v.erro_mensal_wape_pct)}% de erro valem para a Bahia inteira; em áreas menores o erro cresce (teste de 2020 a 2023: ${num1(erroEscala('bloco_2x2'))}% em cerca de 110 x 135 km, ${num1(erroEscala('celula'))}% numa célula da grade).</li>
       <li>Só a Bahia está processada no site; o método foi testado em outros ${rep.n_regioes - 1} países.</li>
       <li>Os meses mais recentes são provisórios (quase tempo real).</li>
@@ -1302,12 +1313,13 @@ function metodo() {
     <h3>Quão bem funciona</h3>
     <p>${v.desenho}.${v.taxas_publicadas ? ' ' + v.taxas_publicadas : ''}</p>
     <div class="metricas">
-      <div><strong>${v.erro_mensal_wape_pct.toLocaleString('pt-BR')}%</strong><span>erro por mês (WAPE), meses válidos</span></div>
+      <div><strong>${v.erro_mensal_wape_pct.toLocaleString('pt-BR')}%</strong><span>erro nos focos (WAPE mensal), meses válidos</span></div>
       ${v.erro_mensal_48_meses_pct ? `<div><strong>${v.erro_mensal_48_meses_pct.toLocaleString('pt-BR')}%</strong><span>erro por mês contando os 48 meses</span></div>` : ''}
       <div><strong>${pct(v.vies_pct)}</strong><span>desvio no total</span></div>
+      <div><strong>${Math.round(v.incerteza.erro_wape_ic95_pct[0])}% a ${Math.round(v.incerteza.erro_wape_ic95_pct[1])}%</strong><span>intervalo do erro, escondendo um ano por vez de 2012 a 2023</span></div>
       ${f ? `<div><strong>${f.cobertura_faixa_95}</strong><span>meses de teste dentro da faixa de 95% do modelo com fatores</span></div>` : ''}
     </div>
-    <p class="nota">Erro no total de cada ano de teste, nos meses válidos: ${anual}.${v.acerto_tres_faixas_pct ? ` Acerto ao classificar o mês em abaixo, normal ou acima: ${v.acerto_tres_faixas_pct.toLocaleString('pt-BR')}%.` : ''}</p>
+    <p class="nota">O erro é pesado pelos focos, então setembro e outubro contam mais. Um mês sozinho erra em média ${num1(v.incerteza.erro_mes_tipico_pct.media)}% (até uns 20% nos meses de pouco fogo), e o total de um ano ${num1(v.incerteza.erro_total_anual_medio_pct)}%, com margem de ${num1(v.incerteza.margem_total_anual_pct)}%. Erro no total de cada ano de teste, nos meses válidos: ${anual}.${v.acerto_tres_faixas_pct ? ` Acerto ao classificar o mês em abaixo, normal ou acima: ${v.acerto_tres_faixas_pct.toLocaleString('pt-BR')}%.` : ''}</p>
     ${f ? `
     <h3>Por que a relação entre os satélites muda</h3>
     <p>${f.o_que_e}</p>
