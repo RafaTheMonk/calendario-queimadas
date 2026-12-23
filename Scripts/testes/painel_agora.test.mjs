@@ -69,9 +69,19 @@ test('arquivo vazio, HTML ou sem coluna vira erro, nunca zero focos', async () =
   assert.equal((await pedir(pontos, '/api/pontos?modo=recentes', csv())).status, 200);
 });
 
-test('o fator da API é o mesmo da série publicada', async () => {
+test('os fatores da API são os mesmos da série publicada', async () => {
   const { json } = await pedir(recentes, '/api/recentes', csv());
-  assert.equal(json.fator_noaa20_para_snpp, JSON.parse(ler('site/data/calendario_bahia.json')).metodo.razao_snpp_noaa20);
+  const f = json.fator_noaa20_para_snpp;
+  const tabela = JSON.parse(ler('site/data/calendario_bahia.json')).metodo.razao_snpp_noaa20_por_mes;
+  Object.entries(tabela).forEach(([mes, v]) => assert.equal(v, ['09', '10'].includes(mes) ? f.setembro_e_outubro : f.resto_do_ano, mes));
+});
+
+test('na virada de outubro para novembro cada dia usa o fator do seu mês', async () => {
+  const dias = ['27', '28', '29', '30', '31'].map((d) => '2026-10-' + d).concat('2026-11-01', '2026-11-02');
+  const corpo = [CAB, ...dias.flatMap((d) => Array.from({ length: 1000 }, () => foco(-13.5, -43.75, d))), ''].join('\n');
+  const { json } = await pedir(recentes, '/api/recentes', corpo, '2026-11-03T14:00:00Z');
+  assert.deepEqual(json.dias.map((d) => d.focos_equivalentes), [1079, 1079, 1079, 1079, 1079, 1021, 1021]);
+  assert.equal(json.total_equivalente, Math.round(5000 * 1.0791 + 2000 * 1.0205));
 });
 
 test('URL fora do padrão do site dá 400', async () => {

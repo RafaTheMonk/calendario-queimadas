@@ -54,7 +54,7 @@ Cada item de `meses`:
 ## O que esta versão faz e não faz
 
 - Faz: técnica T1 (uma taxa por mês do ano), calibrada com 2012-02 a 2021-12 (antes da mudança de órbita do Aqua), com três correções de dado:
-  - meses em que o Suomi NPP ficou 3 ou mais dias sem dado completados com o NOAA-20 x 1,0575 (2022-07, 2022-08, 2024-06, 2024-07, 2024-11)
+  - meses em que o Suomi NPP ficou 3 ou mais dias sem dado completados com o NOAA-20 x 1,0791 em setembro e outubro e x 1,0205 nos outros meses (2022-07, 2022-08, 2024-06, 2024-07, 2024-11)
   - dias degradados do Aqua e dias fracos do S-NPP contados como falha (agosto de 2020 e março de 2012 saíram da calibração)
   - meses incompletos fora do "normal" de cada mês
 - Também faz: a faixa de 2003-2011 com o modelo com fatores (versão 2), 2026 até o último mês completo e qualquer área pela grade de células.

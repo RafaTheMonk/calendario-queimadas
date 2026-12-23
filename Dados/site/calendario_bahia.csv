@@ -17,7 +17,7 @@ mes,ano,mes_num,focos,faixa_inferior,faixa_superior,origem,qualidade,anomalia_pc
 2004-04,2004,4,2368,1356,2368,MODIS convertido,completo,20.5,normal,9,327,,2368,0,0,,
 2004-05,2004,5,3139,2417,3139,MODIS convertido,completo,12.7,normal,9,478,,3139,0,0,,
 2004-06,2004,6,4007,3284,4007,MODIS convertido,completo,8.4,normal,12,693,,4007,0,0,,
-2004-07,2004,7,6629,5539,6629,MODIS convertido,completo,16.2,normal,12,1160,,6629,0,0,,
+2004-07,2004,7,6629,5539,6629,MODIS convertido,completo,16.2,normal,11,1160,,6629,0,0,,
 2004-08,2004,8,18220,13388,18220,MODIS convertido,completo,63.4,acima do normal,6,3193,,18220,0,0,,
 2004-09,2004,9,77129,39123,77129,MODIS convertido,completo,150.8,acima do normal,6,13210,,77129,0,0,,
 2004-10,2004,10,58533,29702,58533,MODIS convertido,completo,57.9,acima do normal,8,9161,,58533,0,0,,
@@ -65,7 +65,7 @@ mes,ano,mes_num,focos,faixa_inferior,faixa_superior,origem,qualidade,anomalia_pc
 2008-04,2008,4,2542,995,2542,MODIS convertido,completo,29.4,normal,7,351,,2542,0,0,,
 2008-05,2008,5,2777,1542,2777,MODIS convertido,completo,-0.3,normal,14,423,,2777,0,0,,
 2008-06,2008,6,3556,2819,3556,MODIS convertido,completo,-3.8,normal,14,615,,3556,0,0,,
-2008-07,2008,7,6583,4995,6583,MODIS convertido,completo,15.4,normal,13,1152,,6583,0,0,,
+2008-07,2008,7,6583,4995,6583,MODIS convertido,completo,15.4,normal,12,1152,,6583,0,0,,
 2008-08,2008,8,12588,11341,12588,MODIS convertido,completo,12.9,normal,14,2206,,12588,0,0,,
 2008-09,2008,9,46458,26358,46458,MODIS convertido,completo,51.1,acima do normal,10,7957,,46458,0,0,,
 2008-10,2008,10,85841,55819,85841,MODIS convertido,completo,131.6,acima do normal,3,13435,,85841,0,0,,
@@ -81,7 +81,7 @@ mes,ano,mes_num,focos,faixa_inferior,faixa_superior,origem,qualidade,anomalia_pc
 2009-08,2009,8,7121,7121,7337,MODIS convertido,completo,-36.1,abaixo do normal,23,1248,,7121,0,0,,
 2009-09,2009,9,33572,26082,33572,MODIS convertido,completo,9.2,normal,14,5750,,33572,0,0,,
 2009-10,2009,10,26714,13104,26714,MODIS convertido,completo,-27.9,normal,16,4181,,26714,0,0,,
-2009-11,2009,11,7577,5787,7577,MODIS convertido,completo,34.2,normal,13,1002,,7577,0,0,,
+2009-11,2009,11,7577,5787,7577,MODIS convertido,completo,34.2,normal,12,1002,,7577,0,0,,
 2009-12,2009,12,4027,2500,4027,MODIS convertido,completo,43.5,normal,12,489,,4027,0,0,,
 2010-01,2010,1,5188,2867,5188,MODIS convertido,completo,105.5,acima do normal,4,542,,5188,0,0,,
 2010-02,2010,2,3734,3006,3734,MODIS convertido,completo,97.5,acima do normal,5,441,,3734,0,0,,
@@ -134,10 +134,10 @@ mes,ano,mes_num,focos,faixa_inferior,faixa_superior,origem,qualidade,anomalia_pc
 2014-01,2014,1,2524,,,VIIRS,completo,0.0,normal,15,274,2524,2623,0,0,0,0
 2014-02,2014,2,1637,,,VIIRS,completo,-13.4,normal,20,174,1637,1473,1,1,0,0
 2014-03,2014,3,2020,,,VIIRS,completo,-29.5,normal,18,259,2020,1985,1,1,0,0
-2014-04,2014,4,2232,,,VIIRS,completo,13.6,normal,11,334,2232,2419,0,0,0,0
+2014-04,2014,4,2232,,,VIIRS,completo,13.6,normal,10,334,2232,2419,0,0,0,0
 2014-05,2014,5,2700,,,VIIRS,completo,-3.1,normal,15,444,2700,2915,0,0,0,0
 2014-06,2014,6,3401,,,VIIRS,completo,-8.0,normal,16,640,3401,3700,0,0,0,0
-2014-07,2014,7,5136,,,VIIRS,completo,-10.0,normal,18,804,5136,4594,0,0,0,0
+2014-07,2014,7,5136,,,VIIRS,completo,-10.0,normal,17,804,5136,4594,0,0,0,0
 2014-08,2014,8,11350,,,VIIRS,completo,1.8,normal,16,2008,11350,11458,0,0,0,1
 2014-09,2014,9,31201,,,VIIRS,completo,1.5,normal,16,5520,31201,32229,0,0,0,1
 2014-10,2014,10,35762,,,VIIRS,completo,-3.5,normal,15,5690,35762,36356,0,0,0,0
@@ -197,7 +197,7 @@ mes,ano,mes_num,focos,faixa_inferior,faixa_superior,origem,qualidade,anomalia_pc
 2019-04,2019,4,1106,,,VIIRS,completo,-43.7,abaixo do normal,21,190,1106,1376,1,1,0,0
 2019-05,2019,5,2155,,,VIIRS,completo,-22.6,abaixo do normal,19,364,2155,2390,0,0,0,0
 2019-06,2019,6,2673,,,VIIRS,completo,-27.7,abaixo do normal,23,488,2673,2821,0,0,0,0
-2019-07,2019,7,5111,,,VIIRS,completo,-10.4,normal,19,875,5111,5000,0,0,0,0
+2019-07,2019,7,5111,,,VIIRS,completo,-10.4,normal,18,875,5111,5000,0,0,0,0
 2019-08,2019,8,10709,,,VIIRS,completo,-3.9,normal,18,1792,10709,10226,0,0,0,0
 2019-09,2019,9,28178,,,VIIRS,completo,-8.4,normal,19,4883,28178,28510,0,0,0,0
 2019-10,2019,10,26655,,,VIIRS,completo,-28.1,normal,17,4011,26655,25628,1,1,0,0
@@ -233,8 +233,8 @@ mes,ano,mes_num,focos,faixa_inferior,faixa_superior,origem,qualidade,anomalia_pc
 2022-04,2022,4,3784,,,VIIRS,completo,92.6,acima do normal,3,237,3784,1716,16,0,0,0
 2022-05,2022,5,4752,,,VIIRS,completo,70.6,acima do normal,3,765,4752,5023,1,1,0,0
 2022-06,2022,6,6064,,,VIIRS,completo,64.0,acima do normal,4,1237,6064,7152,0,0,1,0
-2022-07,2022,7,7770,,,VIIRS NOAA-20 ajustado,corrigido,36.2,acima do normal,7,1352,5590,7726,0,0,5,0
-2022-08,2022,8,16704,,,VIIRS NOAA-20 ajustado,corrigido,49.8,acima do normal,8,2579,12334,14716,0,0,10,0
+2022-07,2022,7,7498,,,VIIRS NOAA-20 ajustado,corrigido,31.5,acima do normal,8,1352,5590,7726,0,0,5,0
+2022-08,2022,8,16119,,,VIIRS NOAA-20 ajustado,corrigido,44.6,acima do normal,8,2579,12334,14716,0,0,10,0
 2022-09,2022,9,32549,,,VIIRS,completo,5.8,normal,15,5888,32549,34378,0,0,0,0
 2022-10,2022,10,49848,,,VIIRS,completo,34.5,acima do normal,9,7368,49848,47077,0,0,0,0
 2022-11,2022,11,2992,,,VIIRS,completo,-47.0,abaixo do normal,22,312,2992,2359,0,0,0,0
@@ -245,7 +245,7 @@ mes,ano,mes_num,focos,faixa_inferior,faixa_superior,origem,qualidade,anomalia_pc
 2023-04,2023,4,2837,,,VIIRS,completo,44.4,acima do normal,4,422,2837,3056,0,0,0,0
 2023-05,2023,5,4867,,,VIIRS,completo,74.8,acima do normal,2,791,4867,5194,0,0,0,0
 2023-06,2023,6,6157,,,VIIRS,completo,66.5,acima do normal,3,990,6157,5724,0,0,0,0
-2023-07,2023,7,7500,,,VIIRS,completo,31.5,acima do normal,8,1400,7500,8000,0,0,2,0
+2023-07,2023,7,7500,,,VIIRS,completo,31.5,acima do normal,7,1400,7500,8000,0,0,2,0
 2023-08,2023,8,10947,,,VIIRS,completo,-1.8,normal,17,1660,10947,9472,0,0,0,0
 2023-09,2023,9,34612,,,VIIRS,completo,12.5,normal,13,6684,34612,39026,0,0,0,0
 2023-10,2023,10,36858,,,VIIRS,completo,-0.6,normal,14,5844,36858,37340,0,0,0,0
@@ -256,12 +256,12 @@ mes,ano,mes_num,focos,faixa_inferior,faixa_superior,origem,qualidade,anomalia_pc
 2024-03,2024,3,3229,,,VIIRS,completo,12.7,normal,8,571,3229,4376,1,1,0,1
 2024-04,2024,4,1494,,,VIIRS,completo,-24.0,normal,18,295,1494,2137,0,0,0,0
 2024-05,2024,5,3629,,,VIIRS,completo,30.3,normal,7,713,3629,4682,0,0,2,0
-2024-06,2024,6,5276,,,VIIRS NOAA-20 ajustado,corrigido,42.7,acima do normal,8,956,4789,5527,0,0,3,0
-2024-07,2024,7,6794,,,VIIRS NOAA-20 ajustado,corrigido,19.1,normal,11,1393,4051,7960,1,1,10,1
+2024-06,2024,6,5091,,,VIIRS NOAA-20 ajustado,corrigido,37.7,acima do normal,8,956,4789,5527,0,0,3,0
+2024-07,2024,7,6556,,,VIIRS NOAA-20 ajustado,corrigido,14.9,normal,13,1393,4051,7960,1,1,10,1
 2024-08,2024,8,12686,,,VIIRS,completo,13.8,normal,13,2197,12686,12537,3,3,0,0
 2024-09,2024,9,30307,,,VIIRS,completo,-1.5,normal,17,6274,30307,36632,0,0,1,1
 2024-10,2024,10,21415,,,VIIRS,completo,-42.2,abaixo do normal,22,3593,21415,22957,0,0,0,0
-2024-11,2024,11,5087,,,VIIRS NOAA-20 ajustado,corrigido,-9.9,normal,18,644,4005,4870,1,1,3,1
+2024-11,2024,11,4909,,,VIIRS NOAA-20 ajustado,corrigido,-13.0,normal,18,644,4005,4870,1,1,3,1
 2024-12,2024,12,4343,,,VIIRS,completo,54.7,normal,11,669,4343,5510,1,1,0,0
 2025-01,2025,1,2254,,,VIIRS,completo,-10.7,normal,18,307,2254,2939,0,0,0,0
 2025-02,2025,2,2848,,,VIIRS,completo,50.6,normal,10,356,2848,3014,1,1,0,0
@@ -277,12 +277,12 @@ mes,ano,mes_num,focos,faixa_inferior,faixa_superior,origem,qualidade,anomalia_pc
 2025-12,2025,12,3410,,,VIIRS,completo,21.5,normal,13,598,3410,4925,1,1,0,0
 2026-01,2026,1,2254,,,VIIRS,completo,-10.7,normal,18,,2254,,,,0,
 2026-02,2026,2,2088,,,VIIRS,completo,10.4,normal,14,,2088,,,,0,
-2026-03,2026,3,1770,,,VIIRS NOAA-20 ajustado,corrigido,-38.2,abaixo do normal,22,,1329,,,,4,
-2026-04,2026,4,2310,,,VIIRS NOAA-20 ajustado,corrigido,17.6,normal,10,,1914,,,,3,
+2026-03,2026,3,1708,,,VIIRS NOAA-20 ajustado,corrigido,-40.4,abaixo do normal,22,,1329,,,,4,
+2026-04,2026,4,2229,,,VIIRS NOAA-20 ajustado,corrigido,13.4,normal,11,,1914,,,,3,
 2026-05,2026,5,3663,,,VIIRS,completo,31.5,normal,6,,3663,,,,0,
 2026-06,2026,6,4483,,,VIIRS,completo,21.2,normal,10,,4483,,,,2,
-2026-07,2026,7,5199,,,VIIRS NOAA-20 ajustado,corrigido,-8.9,normal,17,,4216,,,,6,
-2026-08,2026,8,13756,,,VIIRS NOAA-20 ajustado,corrigido,23.4,normal,12,,12579,,,,3,
+2026-07,2026,7,5017,,,VIIRS NOAA-20 ajustado,corrigido,-12.0,normal,19,,4216,,,,6,
+2026-08,2026,8,13275,,,VIIRS NOAA-20 ajustado,corrigido,19.1,normal,12,,12579,,,,3,
 2026-09,2026,9,24042,,,VIIRS,completo,-21.8,abaixo do normal,22,,24042,,,,0,
 2026-10,2026,10,24009,,,VIIRS,provisorio,-35.2,normal,19,,24009,,,,0,
-2026-11,2026,11,7772,,,VIIRS NOAA-20 ajustado,provisorio,37.7,normal,12,,331,,,,28,
+2026-11,2026,11,7500,,,VIIRS NOAA-20 ajustado,provisorio,32.9,normal,13,,331,,,,28,

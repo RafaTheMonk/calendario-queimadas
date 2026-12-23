@@ -123,6 +123,21 @@ def dias_falha_snpp(meses):
     return {m: (sem[m] + fracos.get(m, 0)) if sem[m] is not None else None for m in meses}
 
 
+MESES_AUGE = (9, 10)
+
+
+def fatores_noaa20(dados):
+    """{mes do ano: razao S-NPP / NOAA-20}: um fator para setembro e outubro e outro para o resto do ano,
+    com os meses em que os dois satelites estao completos. Escondendo um ano por vez, erra menos que um fator so."""
+    soma = defaultdict(lambda: [0.0, 0.0])
+    for m, d in dados.items():
+        if d["snpp"] and d["n20"] and d["sem_snpp"] == 0 and d["sem_n20"] == 0:
+            g = int(m[5:7]) in MESES_AUGE
+            soma[g][0] += d["snpp"]
+            soma[g][1] += d["n20"]
+    return {k: soma[k in MESES_AUGE][0] / soma[k in MESES_AUGE][1] for k in range(1, 13)}
+
+
 def razao_terra_aqua_por_ano():
     """Focos Terra / focos Aqua por ano (dia e noite), pela tabela por celula do modelo com fatores."""
     arq = os.path.join(RAIZ, "Dados", "harmonizado", "fatores", "tabela_celula_mes.csv")
@@ -194,6 +209,9 @@ def main():
             sn += d["n20"]
     razao_snpp_n20 = sv / sn
 
+    # setembro e outubro (auge da seca) tem razao maior que o resto do ano: um fator so superestima os outros meses
+    n20_mes = fatores_noaa20(dados)
+
     # calibracao da conversao MODIS -> VIIRS, por mes do ano
     soma_v, soma_a, usados = defaultdict(float), defaultdict(float), defaultdict(int)
     excluidos = []
@@ -220,7 +238,7 @@ def main():
         elif (d["sem_snpp"] or 0) < LIMITE:
             focos, origem, qualidade = d["snpp"], "VIIRS", "completo"
         elif d["n20"] is not None and (d["sem_n20"] or 0) < LIMITE:
-            focos, origem, qualidade = d["n20"] * razao_snpp_n20, "VIIRS NOAA-20 ajustado", "corrigido"
+            focos, origem, qualidade = d["n20"] * n20_mes[k], "VIIRS NOAA-20 ajustado", "corrigido"
         else:
             focos, origem = convertido, "MODIS convertido (VIIRS incompleto)"
             qualidade = "incompleto" if d["sem_aqua"] >= LIMITE else "corrigido"
@@ -413,6 +431,7 @@ def main():
             "dias_fracos_snpp_na_calibracao": meses_fracos_calib,
             "meses_fora_da_calibracao_por_dias_fracos_snpp": sairam_por_fracos,
             "razao_snpp_noaa20": round(razao_snpp_n20, 4),
+            "razao_snpp_noaa20_por_mes": {chave(k): round(v, 4) for k, v in n20_mes.items()},
             "filtros": ["type = 0 (fogo em vegetação)", "MODIS com confiança 30 ou mais", "VIIRS sem confiança baixa", "par MODIS Aqua x VIIRS Suomi NPP (mesmo horário de passagem)"],
             "validacao": validacao,
             "fatores": fatores_resumo,
@@ -459,8 +478,8 @@ def main():
         for nome in ("calendario_bahia.json", "calendario_bahia.csv"):
             shutil.copy(os.path.join(SAIDA, nome), os.path.join(pasta_site, nome))
 
-    gerar_celulas(serie, razao, razao_snpp_n20)
-    print("razao S-NPP/NOAA-20:", round(razao_snpp_n20, 4))
+    gerar_celulas(serie, razao, n20_mes)
+    print("razao S-NPP/NOAA-20:", round(razao_snpp_n20, 4), "por mes:", {k: round(v, 4) for k, v in n20_mes.items()})
     print("taxa por mes:", {k: round(v, 2) for k, v in razao.items()})
     print("meses excluidos da calibracao:", excluidos)
     print("corrigidos:", [(s["mes"], s["origem"], s["focos"]) for s in serie if s["qualidade"] != "completo"])
@@ -468,7 +487,7 @@ def main():
     print("meses:", len(serie), "| arquivos em", SAIDA)
 
 
-def gerar_celulas(serie, razao, razao_snpp_n20):
+def gerar_celulas(serie, razao, n20_mes):
     """Serie harmonizada por celula da grade NASA POWER (0,5 x 0,625 grau), para o site somar
     so as celulas perto do usuario. Mesmas regras da serie da Bahia: VIIRS real a partir de 2012-02,
     NOAA-20 ajustado nos meses de falha do S-NPP e, antes, Aqua x taxa do mes (faixa ate a leitura do Terra)."""
@@ -506,7 +525,7 @@ def gerar_celulas(serie, razao, razao_snpp_n20):
                 tt.append(round(ct))
                 aa.append(round(c["A"][i]))
             elif m in ajustados:
-                f.append(round(c["N"][i] * razao_snpp_n20))
+                f.append(round(c["N"][i] * n20_mes[k]))
             else:
                 f.append(round(c["V"][i]))
         saida.append({"id": nome, "lon": c["lon"], "lat": c["lat"], "f": f, "t": tt, "a": aa})

@@ -5,7 +5,7 @@ De 2012 em diante a serie e o VIIRS medido, sem conversao, entao 2026 em diante 
 - S-NPP com os mesmos filtros (retangulo estrito, sem confianca baixa, so vegetacao quando o arquivo
   traz o tipo do foco);
 - mes com 3 dias ou mais sem S-NPP (dia em que o NOAA-20 viu fogo e o S-NPP nao viu nada) usa o
-  NOAA-20 vezes a razao S-NPP/NOAA-20 da serie, como de 2012 a 2025;
+  NOAA-20 vezes a razao S-NPP/NOAA-20 do mes, como de 2012 a 2025;
 - o S-NPP parou em 02/11/2026: de novembro de 2026 em diante e sempre o NOAA-20 vezes a razao;
 - cada dia vem de um produto so: processamento padrao (SP) ate onde ele vai, quase tempo real (NRT) depois;
 - so meses completos: o mes entra quando o NOAA-20 cobre todos os dias dele e ja tem dado do mes
@@ -121,7 +121,7 @@ def quantis_classe(v, normal, mes_num):
 def main():
     cal = json.load(open(os.path.join(DIR_SITE, "calendario_bahia.json"), encoding="utf-8"))
     cel = json.load(open(os.path.join(DIR_SITE, "celulas_bahia.json"), encoding="utf-8"))
-    razao = cal["metodo"]["razao_snpp_noaa20"]
+    razao = cal["metodo"]["razao_snpp_noaa20_por_mes"]
 
     disp = ler_disponibilidade()
     meses, incompleto = meses_completos(disp)
@@ -149,7 +149,7 @@ def main():
         sem_n20 = [d for d in dias if n20_dia[d] == 0]
         if usa_n20 and sem_n20:
             print("aviso: %s usa o NOAA-20 e ele nao tem foco em %s: conferir se foi falha" % (m, ", ".join(sem_n20)))
-        focos = round(n20[m] * razao) if usa_n20 else snpp[m]
+        focos = round(n20[m] * razao[m[5:7]]) if usa_n20 else snpp[m]
         provisorio = n20_nrt[m] if usa_n20 else snpp_nrt[m]
         anom, classe = quantis_classe(focos, normal, k)
         novos.append({
@@ -191,14 +191,14 @@ def main():
     cal["metodo"]["limitacoes"] = [x for x in cal["metodo"]["limitacoes"] if "fecha em dezembro de 2025" not in x and not x.startswith(("2026 vai", "De 2026 em diante"))]
     cal["metodo"]["limitacoes"].append(
         "%s. Os meses que vêm do quase tempo real do FIRMS são provisórios: não trazem o tipo do foco "
-        "(podem incluir fontes industriais, menos de 1%% na Bahia) e mudam quando sair o processamento padrão." % trecho)
+        "(podem incluir fontes industriais, cerca de 1%% no ano e de 2%% a 4%% de dezembro a junho) e mudam quando sair o processamento padrão." % trecho)
 
     # celulas: mesma regra mes a mes
     cel["meses"] += [s["mes"] for s in novos]
     for c in cel["celulas"]:
         for s in novos:
             if s["origem"] == "VIIRS NOAA-20 ajustado":
-                c["f"].append(round(n20_cel[(s["mes"], c["id"])] * razao))
+                c["f"].append(round(n20_cel[(s["mes"], c["id"])] * razao[s["mes"][5:7]]))
             else:
                 c["f"].append(snpp_cel[(s["mes"], c["id"])])
 

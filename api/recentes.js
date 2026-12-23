@@ -9,8 +9,10 @@
 const URL_FIRMS = 'https://firms.modaps.eosdis.nasa.gov/data/active_fire/noaa-20-viirs-c2/csv/J1_VIIRS_C2_South_America_7d.csv';
 const AREA_BAHIA = { lonMin: -46.62, lonMax: -37.34, latMin: -18.35, latMax: -8.53 };
 const GRADE = { lon0: -46.875, dlon: 0.625, nlon: 16, lat0: -18.5, dlat: 0.5, nlat: 21 };
-// NOAA-20 para a régua do Suomi NPP: igual a metodo.razao_snpp_noaa20 de site/data/calendario_bahia.json
-const FATOR_NOAA20_PARA_SNPP = 1.0575;
+// NOAA-20 para a régua do Suomi NPP: iguais a metodo.razao_snpp_noaa20_por_mes de site/data/calendario_bahia.json
+const FATOR_SET_OUT = 1.0791;
+const FATOR_RESTO = 1.0205;
+const fatorDoDia = (data) => (['09', '10'].includes(data.slice(5, 7)) ? FATOR_SET_OUT : FATOR_RESTO);
 // a última passagem do NOAA-20 sobre a Bahia vai até 17h43 UTC e o dado leva até 3 horas para chegar:
 // antes das 21h UTC, o dia corrente ainda está incompleto e fica fora da média
 const HORA_DIA_COMPLETO_UTC = 21;
@@ -78,19 +80,19 @@ export async function GET(request) {
     const dias = Object.keys(porDia).sort()
       .filter((d) => d !== incompleto)
       .slice(-MAX_DIAS)
-      .map((d) => ({ data: d, focos_noaa20: porDia[d], focos_equivalentes: Math.round(porDia[d] * FATOR_NOAA20_PARA_SNPP) }));
+      .map((d) => ({ data: d, focos_noaa20: porDia[d], focos_equivalentes: Math.round(porDia[d] * fatorDoDia(d)) }));
     const total = dias.reduce((s, d) => s + d.focos_noaa20, 0);
     const corpo = {
       fonte: 'NASA FIRMS, VIIRS NOAA-20, quase tempo real (últimos 7 dias, América do Sul)',
       atualizado_em: resp.headers.get('last-modified'),
       area: celulas ? { celulas: [...celulas] } : AREA_BAHIA,
-      fator_noaa20_para_snpp: FATOR_NOAA20_PARA_SNPP,
+      fator_noaa20_para_snpp: { setembro_e_outubro: FATOR_SET_OUT, resto_do_ano: FATOR_RESTO },
       dias,
       dia_incompleto_fora: incompleto,
       total_noaa20: total,
-      total_equivalente: Math.round(total * FATOR_NOAA20_PARA_SNPP),
+      total_equivalente: Math.round(dias.reduce((s, d) => s + d.focos_noaa20 * fatorDoDia(d.data), 0)),
       removidos_confianca_baixa: removidosBaixa,
-      observacao: 'Dado provisório de quase tempo real. Não tem a classificação de tipo de foco, então pode incluir fontes industriais: na Bahia inteira elas são menos de 1% dos focos do histórico, mas perto de polos industriais (como Camaçari) chegam a quase 30%.',
+      observacao: 'Dado provisório de quase tempo real. Não tem a classificação de tipo de foco, então pode incluir fontes industriais: na Bahia inteira elas são cerca de 1% dos focos no ano e de 2% a 4% de dezembro a junho, mas perto de polos industriais (como Camaçari) chegam a quase 30%.',
     };
     return new Response(JSON.stringify(corpo), {
       headers: {

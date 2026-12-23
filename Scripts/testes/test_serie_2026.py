@@ -82,7 +82,7 @@ class Estender(unittest.TestCase):
         self.focos("NOAA20_SP", "2026-01-01", "2026-11-30", 10, tipo=0)
         self.focos("NOAA20_NRT", "2026-12-01", "2027-02-01", 10)
         cal, meses = self.rodar()
-        razao = cal["metodo"]["razao_snpp_noaa20"]
+        razao = cal["metodo"]["razao_snpp_noaa20_por_mes"]["11"]
         self.assertEqual(meses["2026-10"]["origem"], "VIIRS")
         self.assertEqual((meses["2026-11"]["focos"], meses["2026-11"]["qualidade"]), (round(300 * razao), "corrigido"))
         self.assertEqual((meses["2027-01"]["ano"], meses["2027-01"]["qualidade"]), (2027, "provisorio"))
