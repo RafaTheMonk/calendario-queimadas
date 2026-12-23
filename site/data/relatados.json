@@ -11,11 +11,13 @@
  ],
  "minimo_registros_por_ano": 10,
  "media_ocorrencias_por_ano": 56.7,
- "media_focos_por_ano": 118262,
- "focos_por_ocorrencia": 2085,
+ "media_focos_por_ano": 59638,
+ "focos_por_ocorrencia": 1052,
+ "recorte_focos": "VIIRS Suomi NPP dentro do estado da Bahia, pelo estado informado nos focos do INPE em grade de 0,05 grau",
+ "focos_do_retangulo_dentro_do_estado_pct": 50.8,
  "detectados_por_satelite": 12,
- "correlacao_mensal": 0.34,
- "correlacao_sazonal": 0.59,
+ "correlacao_mensal": 0.35,
+ "correlacao_sazonal": 0.57,
  "mes_pico_relatados": 8,
  "mes_pico_detectados": 9,
  "por_ano": [
@@ -23,43 +25,43 @@
    "ano": 2015,
    "relatados": 21,
    "area_ha": 371,
-   "detectados": 201943
+   "detectados": 100501
   },
   {
    "ano": 2016,
    "relatados": 51,
    "area_ha": 2444,
-   "detectados": 81674
+   "detectados": 42495
   },
   {
    "ano": 2017,
    "relatados": 61,
    "area_ha": 11759,
-   "detectados": 84514
+   "detectados": 43092
   },
   {
    "ano": 2018,
    "relatados": 69,
    "area_ha": 852,
-   "detectados": 75110
+   "detectados": 33947
   },
   {
    "ano": 2019,
    "relatados": 76,
    "area_ha": 4923,
-   "detectados": 108574
+   "detectados": 51131
   },
   {
    "ano": 2020,
    "relatados": 55,
    "area_ha": 405,
-   "detectados": 97909
+   "detectados": 49784
   },
   {
    "ano": 2021,
    "relatados": 64,
    "area_ha": 445,
-   "detectados": 178112
+   "detectados": 96517
   }
  ],
  "fora_dos_anos_com_cobertura": {
@@ -70,62 +72,62 @@
   {
    "mes": 1,
    "relatados_pct": 7.1,
-   "detectados_pct": 2.3
+   "detectados_pct": 3.0
   },
   {
    "mes": 2,
    "relatados_pct": 9.8,
-   "detectados_pct": 1.8
+   "detectados_pct": 2.6
   },
   {
    "mes": 3,
    "relatados_pct": 8.6,
-   "detectados_pct": 2.3
+   "detectados_pct": 3.3
   },
   {
    "mes": 4,
    "relatados_pct": 1.0,
-   "detectados_pct": 1.3
+   "detectados_pct": 1.7
   },
   {
    "mes": 5,
    "relatados_pct": 0.0,
-   "detectados_pct": 2.1
+   "detectados_pct": 2.4
   },
   {
    "mes": 6,
    "relatados_pct": 1.5,
-   "detectados_pct": 2.9
+   "detectados_pct": 3.2
   },
   {
    "mes": 7,
    "relatados_pct": 8.1,
-   "detectados_pct": 4.5
+   "detectados_pct": 4.1
   },
   {
    "mes": 8,
    "relatados_pct": 22.4,
-   "detectados_pct": 9.2
+   "detectados_pct": 8.1
   },
   {
    "mes": 9,
    "relatados_pct": 15.1,
-   "detectados_pct": 32.7
+   "detectados_pct": 30.0
   },
   {
    "mes": 10,
    "relatados_pct": 14.4,
-   "detectados_pct": 30.5
+   "detectados_pct": 29.8
   },
   {
    "mes": 11,
    "relatados_pct": 6.8,
-   "detectados_pct": 7.1
+   "detectados_pct": 7.3
   },
   {
    "mes": 12,
    "relatados_pct": 5.3,
-   "detectados_pct": 3.4
+   "detectados_pct": 4.5
   }
  ],
  "deteccao": [

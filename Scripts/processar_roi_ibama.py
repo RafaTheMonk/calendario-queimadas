@@ -2,20 +2,24 @@
 """Incendios relatados em solo na Bahia: Registros de Ocorrencia de Incendio (ROI) do IBAMA/Prevfogo.
 
 Compara os incendios registrados pelas brigadas (relatados) com os focos de calor detectados por satelite
-(serie harmonizada do site). Os registros cobrem so as areas atendidas por brigadas federais (unidades de
+(VIIRS S-NPP dentro do estado). Os registros cobrem so as areas atendidas por brigadas federais (unidades de
 conservacao, terras indigenas, assentamentos e propriedades no entorno), entao nao sao um censo do fogo.
 
 Entrada:
   Dados/ibama_roi/ROI.csv  (fora do git), de https://dadosabertos.ibama.gov.br/dados/SISFOGO/ROI.csv
-  Dados/site/calendario_bahia.json
+  Dados/firms_bahia/viirs-snpp_AAAA_bahia.csv
+  Dados/inpe_ref/focos_br_ref_AAAA.zip (so para saber que pontos ficam dentro do estado)
 Saida: Dados/site/relatados.json e copia em site/data/relatados.json
 
 Uso: python3 -I Scripts/processar_roi_ibama.py
 """
 import csv
+import io
 import json
+import math
 import os
 import shutil
+import zipfile
 from collections import Counter, defaultdict
 from datetime import datetime
 
@@ -23,7 +27,9 @@ import numpy as np
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ARQ_ROI = os.path.join(RAIZ, "Dados", "ibama_roi", "ROI.csv")
-ARQ_SERIE = os.path.join(RAIZ, "Dados", "site", "calendario_bahia.json")
+DIR_FIRMS = os.path.join(RAIZ, "Dados", "firms_bahia")
+DIR_INPE = os.path.join(RAIZ, "Dados", "inpe_ref")
+GRADE = 0.05       # celula, em graus, para saber de que estado e o foco
 DESTINOS = [os.path.join(RAIZ, "Dados", "site"), os.path.join(RAIZ, "site", "data")]
 URL_FONTE = "https://dadosabertos.ibama.gov.br/dados/SISFOGO/ROI.csv"
 UF = "BA"
@@ -44,6 +50,46 @@ def numero(txt):
         return float(txt)
     except ValueError:
         return None
+
+
+def celula(lat, lon):
+    return math.floor(lat / GRADE), math.floor(lon / GRADE)
+
+
+def dentro_do_estado():
+    """{celula: True se a maioria dos focos do INPE na celula tem estado = BAHIA}."""
+    votos = defaultdict(int)
+    for ano in range(2003, 2026):
+        with zipfile.ZipFile(os.path.join(DIR_INPE, "focos_br_ref_%d.zip" % ano)) as z:
+            nome = [n for n in z.namelist() if n.endswith(".csv")][0]
+            with z.open(nome) as f:
+                for r in csv.DictReader(io.TextIOWrapper(f, encoding="utf-8", errors="replace")):
+                    lat, lon = float(r["lat"]), float(r["lon"])
+                    if -46.62 < lon < -37.34 and -18.35 < lat < -8.53:
+                        votos[celula(lat, lon)] += 1 if (r["estado"] or "").strip().upper() == "BAHIA" else -1
+    return {c: v > 0 for c, v in votos.items()}
+
+
+def focos_no_estado(anos):
+    """{mes: focos do S-NPP dentro do estado}, com os filtros da serie, e a parte do retangulo que cai no estado."""
+    estado = dentro_do_estado()
+    por_mes, dentro, com_estado = Counter(), 0, 0
+    for ano in anos:
+        with open(os.path.join(DIR_FIRMS, "viirs-snpp_%d_bahia.csv" % ano), newline="", encoding="utf-8") as f:
+            for r in csv.DictReader(f):
+                if r["type"] != "0" or r["confidence"] == "l" or r["satellite"] != "N":
+                    continue
+                lat, lon = float(r["latitude"]), float(r["longitude"])
+                if not (-46.62 < lon < -37.34 and -18.35 < lat < -8.53):
+                    continue
+                e = estado.get(celula(lat, lon))
+                if e is None:
+                    continue
+                com_estado += 1
+                if e:
+                    dentro += 1
+                    por_mes[r["acq_date"][:7]] += 1
+    return por_mes, dentro / com_estado
 
 
 def main():
@@ -73,10 +119,6 @@ def main():
                         "local": l[ix["TIPO LOCALIDADE"]].strip() or "não informado",
                         "municipio": l[ix["MUNICIPIO"]].strip() or "não informado"})
 
-    serie = json.load(open(ARQ_SERIE, encoding="utf-8"))
-    focos_mes = {m["mes"]: m["focos"] for m in serie["meses"]}
-    focos_ano = {t["ano"]: t["focos"] for t in serie["totais_por_ano"]}
-
     por_ano, area_ano = Counter(), defaultdict(float)
     por_mes = Counter()
     for v in validos:
@@ -84,7 +126,12 @@ def main():
         area_ano[v["data"].year] += v["area"] or 0
         por_mes[v["data"].strftime("%Y-%m")] += 1
     anos_ok = sorted(a for a, n in por_ano.items() if n >= MIN_POR_ANO)
-    meses_ok = [m for m in sorted(focos_mes) if int(m[:4]) in anos_ok]
+    # as brigadas registram fogo no estado, entao os focos tambem sao so os de dentro do estado
+    focos_mes, fracao = focos_no_estado(range(anos_ok[0], anos_ok[-1] + 1))
+    focos_ano = Counter()
+    for m, n in focos_mes.items():
+        focos_ano[int(m[:4])] += n
+    meses_ok = ["%d-%02d" % (a, k) for a in anos_ok for k in range(1, 13)]
 
     # sazonalidade: parte de cada mes do ano no total, nos anos com cobertura
     rel_mes_ano, foc_mes_ano = Counter(), Counter()
@@ -112,6 +159,8 @@ def main():
         "media_ocorrencias_por_ano": round(rel_ok / len(anos_ok), 1),
         "media_focos_por_ano": round(foc_ok / len(anos_ok)),
         "focos_por_ocorrencia": round(foc_ok / rel_ok),
+        "recorte_focos": "VIIRS Suomi NPP dentro do estado da Bahia, pelo estado informado nos focos do INPE em grade de 0,05 grau",
+        "focos_do_retangulo_dentro_do_estado_pct": round(100 * fracao, 1),
         "detectados_por_satelite": sum(1 for v in validos if "SATÉLITE" in v["deteccao"].upper()),
         "correlacao_mensal": round(corr_mensal, 2),
         "correlacao_sazonal": round(corr_sazonal, 2),
