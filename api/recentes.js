@@ -21,9 +21,12 @@ const COLUNAS = ['latitude', 'longitude', 'acq_date', 'confidence'];
 
 function celulasDaUrl(url) {
   const bruto = new URL(url).searchParams.get('celulas');
-  if (!bruto) return null;
-  const ids = bruto.split(',').map((s) => s.trim()).filter((s) => /^L\d{2}C\d{2}$/.test(s)).slice(0, 400);
-  return ids.length ? new Set(ids) : null;
+  if (bruto === null) return null;
+  const ids = bruto.split(',');
+  // lista válida, em ordem e sem repetição, como o site manda: a mesma área tem sempre a mesma URL no cache
+  const valida = ids.length <= GRADE.nlat * GRADE.nlon
+    && ids.every((s, i) => /^L\d{2}C\d{2}$/.test(s) && (i === 0 || ids[i - 1] < s));
+  return valida ? new Set(ids) : undefined;
 }
 
 function celulaDe(lat, lon) {
@@ -34,12 +37,13 @@ function celulaDe(lat, lon) {
 
 export async function GET(request) {
   // só o parâmetro que o site usa: qualquer outro mudaria a URL e furaria o cache
-  if (request && request.url && [...new URL(request.url).searchParams.keys()].some((k) => k !== 'celulas')) {
-    return new Response(JSON.stringify({ erro: 'parâmetro desconhecido' }), {
+  const nomes = request && request.url ? [...new URL(request.url).searchParams.keys()] : [];
+  const celulas = nomes.length ? celulasDaUrl(request.url) : null;
+  if (nomes.length > 1 || (nomes.length && !celulas)) {
+    return new Response(JSON.stringify({ erro: 'parâmetros inválidos' }), {
       status: 400, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, s-maxage=3600' },
     });
   }
-  const celulas = request && request.url ? celulasDaUrl(request.url) : null;
   try {
     const resp = await fetch(URL_FIRMS, { headers: { 'User-Agent': 'regua-de-fogo' } });
     if (!resp.ok) throw new Error('FIRMS respondeu ' + resp.status);

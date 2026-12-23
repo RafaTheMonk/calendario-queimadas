@@ -96,8 +96,10 @@ export async function GET(request) {
   const q = new URL(request.url).searchParams;
   const modo = q.get('modo') || 'recentes';
   if (!PARAMETROS[modo]) return resposta({ erro: 'modo inválido' }, 400, 'public, s-maxage=3600');
-  if ([...q.keys()].some((k) => !PARAMETROS[modo].includes(k))) {
-    return resposta({ erro: 'parâmetro desconhecido' }, 400, 'public, s-maxage=3600');
+  // cada parâmetro uma vez só e na ordem que o site usa
+  const nomes = [...q.keys()];
+  if (nomes.length && nomes.join() !== PARAMETROS[modo].join()) {
+    return resposta({ erro: 'parâmetros inválidos' }, 400, 'public, s-maxage=3600');
   }
   try {
     if (modo === 'recentes') {
@@ -111,7 +113,7 @@ export async function GET(request) {
       }, 200, 'public, s-maxage=900, stale-while-revalidate=1800');
     }
     const data = q.get('data') || '';
-    const sat = q.get('sat') || 'modis';
+    const sat = q.get('sat');
     if (sat !== 'modis' && sat !== 'viirs') return resposta({ erro: 'sat inválido (use modis ou viirs)' }, 400, 'public, s-maxage=3600');
     if (!dataValida(data)) {
       return resposta({ erro: 'data inválida (use AAAA-MM-DD)' }, 400, 'public, s-maxage=3600');
